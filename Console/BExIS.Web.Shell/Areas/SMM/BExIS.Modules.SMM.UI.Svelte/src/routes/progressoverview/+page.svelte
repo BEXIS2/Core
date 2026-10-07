@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { ErrorMessage, Page, pageContentLayoutType, positionType, Spinner, type TableConfig } from "@bexis2/bexis2-core-ui";
+	import { ErrorMessage, notificationStore, notificationType, Page, pageContentLayoutType, positionType, Spinner, type TableConfig } from "@bexis2/bexis2-core-ui";
     import { matchingSelection } from '../../lib/stores/selectionStore';
-    import { loadDatasetProgress, tailorDataset, genNewMatchFile, matchNextFile } from "./services";
-    import type { ProgressOverview } from "./types";
+    import { loadDatasetProgress, tailorDataset, genNewMatchFile, matchNextFile, deleteStep } from "./services";
+    import type { ProgressOverview, StepEntryRow } from "./types";
     import type { ExternalApiMetadata, IApiOptions, StepEntry } from "$lib/types/types";
 	import { goto } from "$app/navigation";
     import { Alert } from "@bexis2/bexis2-core-ui";
@@ -10,9 +10,10 @@
     import TableOptions from "./TableOptions.svelte";
     import { Table } from '@bexis2/bexis2-core-ui';
 	import { Modal, getModalStore } from '@skeletonlabs/skeleton';
-	import DownloadLinkCell from "./downloadLinkCell.svelte";
-	import JobKeyCell from "./jobKeyCell.svelte";
 	import ApiMatchingSelector from "./ApiMatchingSelector.svelte";
+	import StepStatusCell from "./stepStatusCell.svelte";
+	import StepMetricsCell from "./stepMetricsCell.svelte";
+    import { load } from "./+page";
 
     let tailorLoading: boolean = false;
     let tailorError: boolean = false;
@@ -20,8 +21,11 @@
     let externalApiMetadata: ExternalApiMetadata
     let selectedApiOptions: IApiOptions
 	const modalStore = getModalStore();
+    
+    let reloadKey: number = 0;
+    $: promise = reloadKey ? load() : load();
 
-    const tableConfig: TableConfig<StepEntry> = {						
+    const tableConfig: TableConfig<StepEntryRow> = {						
 		id: 'matchingJobRows',
 		data: matchingJobStore,
 		resizable: "columns",
@@ -29,67 +33,47 @@
 		fitToScreen: true,
 		defaultPageSize: 20,
 		pageSizes: [20, 50, 100],
+        search: false,
 		showColumnsMenu: true,
         columns: {
-            id: {
-                exclude: true
-            },
-            done: {
+            stepStatus: {
+                header: "Status",
                 disableFiltering: true,
-                header: "Done"
-            },
-            inputFileName: {
-                exclude: true
-            },
-            resultFileName: {
-                exclude: true
-            },
-            numRows: {
-                header: "#Rows"
-            },
-            // matchSource: {
-            //     header: "Match source"
-            // },
-            timeStamp: {
-                header: "Timestamp"
-            },
-            jobKey: {
-                header: "Job key",
                 instructions: {
-                    renderComponent: JobKeyCell
+                    renderComponent: StepStatusCell
                 },
             },
-            downloadLink: {
-                header: "Download link",
+            stepMetrics: {
+                disableFiltering: true,
+                header: "Metrics",
                 instructions: {
-                    renderComponent: DownloadLinkCell
+                    renderComponent: StepMetricsCell
                 },
+            },
+            stepQuickActions: {
+                disableFiltering: true,
+                exclude: true,
             }
         },
 		optionsComponent: TableOptions
 	};
 
-    async function load(): Promise<ProgressOverview> {
-        var response = await loadDatasetProgress($matchingSelection.datasetId, $matchingSelection.versionId);
-        if (!response.success) {
-            throw new Error(response.error);
-        } else {
-            console.log(response.data);
-            matchingJobStore.update(() => {
-                return response.data?.matchingProgress?.steps;
-            });
-            return response.data;
-        }
-    }
 
-	const tableActions = (action: CustomEvent<{ row: StepEntry; type: string }>) => {
+	const tableActions = async (action: CustomEvent<{ row: StepEntryRow; type: string }>) => {
 		const { type, row } = action.detail;
 		switch (type) {
 			case 'READ':
-                matchingSelection.update(s => ({ ...s, stepId: row.id }));
+                matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
                 goto("/matchingresult");
 				break;
-
+            case 'DELETE':
+                matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
+                const response = await deleteStep($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+                reloadKey += 1;
+                notificationStore.showNotification({
+                    notificationType: notificationType.success,
+                    message: `Step ${$matchingSelection.stepId} deleted succesfully!`
+                })
 			default:
 				break;
 		}
@@ -131,15 +115,15 @@
         console.log("Selected Api Options: ");
         console.log(selectedApiOptions)
 
-        const responseMatch = await matchNextFile($matchingSelection.datasetId, $matchingSelection.versionId, stepId, selectedApiOptions);
+        // const responseMatch = await matchNextFile($matchingSelection.datasetId, $matchingSelection.versionId, stepId, selectedApiOptions);
         
-        if (!responseMatch.success) {
-            console.error("Error generating new Matching input file.");
-            console.log(responseMatch);
-            return;
-        }
-        console.log(responseMatch);
-        matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
+        // if (!responseMatch.success) {
+        //     console.error("Error generating new Matching input file.");
+        //     console.log(responseMatch);
+        //     return;
+        // }
+        // console.log(responseMatch);
+        // matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
     }
 
 </script>
@@ -164,7 +148,7 @@
         </Alert>
     {/if}
 
-    {#await load()}
+    {#await promise}
         <Spinner />
     {:then data}
         {#if !data.hasHeaderMappings}

@@ -41,3 +41,12 @@ export const matchNextFile = async (datasetId: number, versionId: number, stepId
         return { success: false, error: error.data?.message };
     }
 }
+
+export const deleteStep = async (datasetId: number, versionId: number, stepId: number): Promise<ServiceResult<any>> => {
+    try {
+        const response = await Api.post('/smm/species/DeleteStep', { datasetId, versionId, stepId });
+        return { success: true, data: response.data };
+    } catch (error: any) {
+        return { success: false, error: error.data?.message };
+    }
+}

@@ -11,3 +11,27 @@ export interface ProgressOverview {
     externalApiMetadata: ExternalApiMetadata
 }
 
+export interface StepStatus {
+    id: number,
+    done: boolean,
+    inputFileName: string,
+    resultFileName: string,
+    apiIdentifier: string,
+    matchSource: string
+}
+
+export interface StepMetrics {
+    numRows: number,
+    timeStamp: string
+}
+
+export interface StepQuickActions {
+    downloadLink: string,
+    jobKey: string
+}
+
+export interface StepEntryRow {
+    stepStatus: StepStatus,
+    stepMetrics: StepMetrics,
+    stepQuickActions: StepQuickActions
+}

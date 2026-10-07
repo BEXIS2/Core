@@ -14,14 +14,15 @@ export interface HeaderMappings {
 
 export interface StepEntry {
     id: number,
+    apiIdentifier: string,
+    matchSource: string,
     numRows: number,
     inputFileName: string,
     resultFileName: string,
     jobKey: string,
     downloadLink: string,
-    matchSource: string,
     timeStamp: string,
-    done: boolean
+    done: boolean,
 }
 
 export interface MatchingProgress {
