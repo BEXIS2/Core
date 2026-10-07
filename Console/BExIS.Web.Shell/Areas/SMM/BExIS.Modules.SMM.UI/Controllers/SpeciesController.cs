@@ -1,6 +1,7 @@
 ﻿using BExIS.App.Bootstrap.Attributes;
 using BExIS.App.Bootstrap.Helpers;
 using BExIS.Dim.Entities.Export.GBIF;
+using BExIS.Dim.Entities.Mappings;
 using BExIS.Dlm.Entities.Data;
 using BExIS.Dlm.Entities.DataStructure;
 using BExIS.Dlm.Entities.SpeciesMatching;
@@ -80,10 +81,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var matchingProgressLocal = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            if (matchingProgressLocal == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching progress found." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
 
             try
             {
@@ -101,12 +98,19 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
                 // TODO: this should never fail
                 // update matching progress entry
-                if (stepLocal != null)
-                {
-                    stepLocal.ResultFileName = Path.GetFileName(downloadedFilepath);
-                    matchingProgressLocal.UpdateStep(stepLocal);
-                    ProgressHelper.SaveMatchingProgress(matchingProgressLocal, datasetId, versionId);
-                }
+                    if (stepLocal != null)
+                    {
+                        // Persist change with safe mutation API (only latest step may be modified)
+                        ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
+                        {
+                            var s = m.GetStepById(stepLocal.Id);
+                            if (s != null)
+                            {
+                                s.ResultFileName = Path.GetFileName(downloadedFilepath);
+                                m.UpdateStep(s);
+                            }
+                        });
+                    }
 
                 // return filepath for client to use (or filename)
                 return Json(new { success = true, id = datasetId }, JsonRequestBehavior.AllowGet);
@@ -132,12 +136,12 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
             }
 
+            // check for matching directory
+            var directory = ProgressHelper.GetMatchingDir(datasetId, versionId);
+            bool directoryExists = !string.IsNullOrEmpty(directory);
+
             try
             {
-                // locate versioned matching directory (may be null if folder missing)
-                var directory = ProgressHelper.GetVersionedMatchingPath(datasetId, versionId);
-                bool directoryExists = !string.IsNullOrEmpty(directory);
-
                 // expected final filepath for matched csv
                 var filename = ProgressHelper.GenMatchingFileName(true, datasetId, stepId);
                 string filepath = directoryExists ? Path.Combine(directory, filename) : Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), ProgressHelper.MatchingFolderName, versionId.ToString(), filename);
@@ -180,8 +184,13 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 }
 
                 // matching progress and step info
-                var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-                bool matchingProgressExists = matchingProgress != null;
+                bool matchingProgressExists = ProgressHelper.HasMatchingProgress(datasetId, versionId);
+                MatchingProgressModel matchingProgress = null;
+                if (matchingProgressExists)
+                {
+                    matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+                }
+
                 var step = matchingProgress?.GetStepById(stepId);
                 bool stepExists = step != null;
 
@@ -406,25 +415,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Header Mappings already exist and cannot be directly overwritten." }, HttpStatusCode.InternalServerError);
             }
 
-            var folderSuccess = ProgressHelper.CreateMatchingFolder(datasetId, versionId);
-            if (!folderSuccess)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Failed to create matching folder." }, HttpStatusCode.InternalServerError);
-            }
+            ProgressHelper.CreateHeaderMappingsFile(data, datasetId, versionId);
 
-            var success = ProgressHelper.CreateHeaderMappingsFile(data, datasetId, versionId, out string errorMessage);
-
-            if (success)
-            {
-                return Json(new { success = true, id = datasetId });
-            } else
-            {
-                return JsonWithStatus(new
-                {
-                    success = false,
-                    message = errorMessage
-                }, HttpStatusCode.BadRequest);
-            }
+            return Json(new { success = true, id = datasetId });
         }
 
         [JsonNetFilter]
@@ -446,10 +439,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             // load header mappings for this dataset
             var headerMappings = ProgressHelper.LoadHeaderMappings(datasetId, versionId);
-            if (headerMappings == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Header mappings not found for this dataset." }, HttpStatusCode.Conflict);
-            }
 
             // find variable id for scientific name field
             long? targetVariableId = headerMappings.GetVariableIdForScientificName();
@@ -608,43 +597,42 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
             }
 
-            try
+            // header mappings
+            bool hasHeaderMappings = ProgressHelper.HasHeaderMappings(datasetId, versionId);
+            HeaderMappingsModel headerMappings = null;
+            if (hasHeaderMappings)
             {
-                // header mappings
-                bool hasHeaderMappings = ProgressHelper.HasHeaderMappings(datasetId, versionId);
-                var headerMappings = hasHeaderMappings ? ProgressHelper.LoadHeaderMappings(datasetId, versionId) : null;
-
-                // tailored check: any SpeciesMatchingResult entries for this dataset and version?
-                bool isTailored = false;
-                using (var smrm = new SpeciesMatchingResultManager())
-                {
-                    var repo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
-                    isTailored = repo.Query().Any(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId);
-                }
-
-                // matching progress
-                bool hasMatchingProgress = ProgressHelper.HasMatchingProgress(datasetId, versionId);
-                var matchingProgress = hasMatchingProgress ? ProgressHelper.LoadMatchingProgress(datasetId, versionId) : null;
-                ExternalApiMetadata externalApiMetadata = ModuleManager.GetModuleSettings("SMM").GetValueByKey<ExternalApiMetadata>("externalApiMetadata");
-
-
-                return Json(new
-                {
-                    success = true,
-                    hasHeaderMappings,
-                    headerMappings,
-                    isTailored,
-                    hasMatchingProgress,
-                    matchingProgress,
-                    externalApiMetadata
-                }, JsonRequestBehavior.AllowGet);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine("Error while building progress view: " + ex);
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Error while retrieving progress information." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
+                headerMappings = ProgressHelper.LoadHeaderMappings(datasetId, versionId);
             }
 
+            // matching progress
+            bool hasMatchingProgress = ProgressHelper.HasMatchingProgress(datasetId, versionId);
+            MatchingProgressModel matchingProgress = null;
+            if (hasMatchingProgress)
+            {
+                matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            }
+
+            ExternalApiMetadata externalApiMetadata = ModuleManager.GetModuleSettings("SMM").GetValueByKey<ExternalApiMetadata>("externalApiMetadata");
+
+            // tailored check: any SpeciesMatchingResult entries for this dataset and version?
+            bool isTailored = false;
+            using (var smrm = new SpeciesMatchingResultManager())
+            {
+                var repo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
+                isTailored = repo.Query().Any(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId);
+            }
+
+            return Json(new
+            {
+                success = true,
+                hasHeaderMappings,
+                headerMappings,
+                isTailored,
+                hasMatchingProgress,
+                matchingProgress,
+                externalApiMetadata
+            }, JsonRequestBehavior.AllowGet);
         }
 
         [JsonNetFilter]
@@ -658,10 +646,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            if (matchingProgress == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching progress found." }, HttpStatusCode.Unauthorized);
-            }
 
             if (!matchingProgress.AllStepsCompleted())
             {
@@ -689,8 +673,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 // this is double generated, but simpler
                 var filename = ProgressHelper.GenMatchingFileName(false, datasetId, newStepId);
 
-                matchingProgress.AddStep(newStepId, rows, filename, apiIdentifier);
-                ProgressHelper.SaveMatchingProgress(matchingProgress, datasetId, versionId);
+                // Append step using safe mutation API to avoid accidental overwrite of existing data
+                ProgressHelper.SaveMatchingProgress(datasetId, versionId, m => m.AddStep(newStepId, rows, filename, apiIdentifier));
             } catch (KeyNotFoundException ex)
             {
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict);
@@ -700,6 +684,93 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             return Json(new { success = true, data = new { id = datasetId, stepId = newStepId }, message = "Matching input file generated." });
+        }
+
+        [JsonNetFilter]
+        [HttpPost]
+        public JsonResult DeleteStep(long datasetId, long versionId, int stepId)
+        {
+            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
+            if (user == null)
+            {
+                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
+            }
+            Debug.WriteLine("EXECUTING DeleteStep for datasetId: " + datasetId + ", versionId: " + versionId + ", stepId: " + stepId);
+
+            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            Debug.WriteLine("Loaded matching progress for datasetId: " + datasetId + ", versionId: " + versionId + ". Steps count: " + (matchingProgress?.Steps?.Count ?? 0));
+
+            // check the following:
+            // 1. is stepId equal to the latest stepId in the matchingProgress
+            // 2. this step must have done==false and resultFileName==""
+            // if either 1. or 2. is true, abort the function
+            try
+            {
+                if (matchingProgress == null || matchingProgress.Steps == null || matchingProgress.Steps.Count == 0)
+                {
+                    return JsonWithStatus(new { success = false, id = datasetId, message = "No matching steps found." }, HttpStatusCode.Conflict);
+                }
+
+                var latest = matchingProgress.GetLatestStep();
+                if (latest == null || latest.Id != stepId)
+                {
+                    return JsonWithStatus(new { success = false, id = datasetId, message = "Only the latest step can be deleted." }, HttpStatusCode.Conflict);
+                }
+
+                // ensure step is not completed and no job/result/download in progress
+                if (latest.IsCompleted() || !string.IsNullOrEmpty(latest.ResultFileName) || !string.IsNullOrEmpty(latest.JobKey) || !string.IsNullOrEmpty(latest.DownloadLink))
+                {
+                    return JsonWithStatus(new { success = false, id = datasetId, message = "Step cannot be deleted because it is already completed or in progress." }, HttpStatusCode.Conflict);
+                }
+
+                // remove the latest step using the safe mutate overload (ensures transition rules)
+                ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
+                {
+                    var latestInModel = m.GetLatestStep();
+                    if (latestInModel == null || latestInModel.Id != stepId)
+                    {
+                        // throw to abort the save and signal to caller
+                        throw new InvalidOperationException("Only the latest step can be deleted.");
+                    }
+
+                    if (latestInModel.IsCompleted() || !string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
+                    {
+                        throw new InvalidOperationException("Step cannot be deleted because it is already completed or in progress.");
+                    }
+
+                    // find index and remove exactly one element
+                    int idx = m.Steps.FindIndex(s => s.Id == stepId);
+                    if (idx < 0)
+                    {
+                        throw new KeyNotFoundException("Step not found in matching progress.");
+                    }
+
+                    m.Steps.RemoveAt(idx);
+                });
+
+                // delete input file if present
+                string directory = ProgressHelper.GetMatchingDir(datasetId, versionId) ?? Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), ProgressHelper.MatchingFolderName, versionId.ToString());
+                string inputFileName = ProgressHelper.GenMatchingFileName(false, datasetId, stepId);
+                string inputFilePath = Path.Combine(directory, inputFileName);
+
+                try
+                {
+                    if (System.IO.File.Exists(inputFilePath))
+                    {
+                        System.IO.File.Delete(inputFilePath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return JsonWithStatus(new { success = false, id = datasetId, message = "Step removed from progress but failed to delete input file: " + ex.Message }, HttpStatusCode.InternalServerError);
+                }
+
+                return Json(new { success = true, id = datasetId });
+            }
+            catch (Exception ex)
+            {
+                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while deleting step: " + ex.Message }, HttpStatusCode.InternalServerError);
+            }
         }
 
         [JsonNetFilter]
@@ -714,10 +785,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            if (matchingProgress == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching progress found." }, HttpStatusCode.Unauthorized);
-            }
 
             StepEntry step = matchingProgress.GetStepById(stepId);
             if (step == null)
@@ -813,17 +880,13 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            if (matchingProgress == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching progress found under the given datasetId." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
 
             if (!matchingProgress.IsCompletedById(stepId))
             {
                 return JsonWithStatus(new { success = false, id = datasetId, message = "No valid matching job found in the matching progress data for the given stepId." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
             }
 
-            var filepath = ProgressHelper.GetMatchedFilepath(datasetId, versionId, stepId);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId);
 
             if (filepath == null)
             {
@@ -912,10 +975,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            if (matchingProgress == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching progress found under the given datasetId." }, HttpStatusCode.Conflict);
-            }
 
             if (!matchingProgress.IsCompletedById(stepId))
             {

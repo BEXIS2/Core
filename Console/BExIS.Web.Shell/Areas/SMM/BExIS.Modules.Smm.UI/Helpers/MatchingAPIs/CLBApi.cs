@@ -175,8 +175,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override bool AcceptMatches(long datasetId, long versionId, StepEntry step, HashSet<long> acceptedIds)
         {
-
-            var filepath = ProgressHelper.GetMatchedFilepath(datasetId, versionId, step.Id);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, step.Id);
             if (filepath == null) return false;
 
             using (var speciesMatchingResultManager = new SpeciesMatchingResultManager())
@@ -398,9 +397,20 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                     step.ApiIdentifier = this.Identifier;
                                     step.TimeStamp = DateTime.UtcNow;
 
-                                    // persist the updated step back to the matching progress
-                                    matchingProgress.UpdateStep(step);
-                                    ProgressHelper.SaveMatchingProgress(matchingProgress, datasetId, versionId);
+                                    // persist the updated step back to the matching progress using safe mutation API
+                                    ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
+                                    {
+                                        var s = m.GetStepById(step.Id);
+                                        if (s != null)
+                                        {
+                                            if (!string.IsNullOrEmpty(download)) s.DownloadLink = download;
+                                            if (!string.IsNullOrEmpty(key)) s.JobKey = key;
+                                            if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
+                                            s.ApiIdentifier = this.Identifier;
+                                            s.TimeStamp = DateTime.UtcNow;
+                                            m.UpdateStep(s);
+                                        }
+                                    });
                                 }
                             }
                         }
@@ -463,7 +473,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             var downloadLink = step.DownloadLink;
             Debug.WriteLine(downloadLink, "DownloadLink: ");
             Debug.WriteLine(datasetId.ToString(), versionId.ToString(), stepId.ToString(), "Getting Matched Filepath...");
-            var filepath = ProgressHelper.GetMatchedFilepath(datasetId, versionId, stepId, false);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId, false);
             Debug.WriteLine(filepath, "Retrieved filepath...");
 
             if (filepath == null) return null;

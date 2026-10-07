@@ -64,7 +64,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                 try
                 {
                     var typed = (IApiOptions)options.ToObject(targetType);
-                    Validate(typed); // keep your existing Validate method
+                    Validate(typed);
                     return typed;
                 }
                 catch (JsonException ex)
