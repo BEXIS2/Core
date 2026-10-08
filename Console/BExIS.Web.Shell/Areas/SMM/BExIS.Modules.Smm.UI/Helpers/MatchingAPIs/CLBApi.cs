@@ -390,27 +390,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                     var key = resultToken["key"]?.ToString();
                                     var matchSource = resultToken["dataset"]?["sourceKey"]?.ToString();
 
-                                    if (!string.IsNullOrEmpty(download)) step.DownloadLink = download;
-                                    if (!string.IsNullOrEmpty(key)) step.JobKey = key;
-                                    if (!string.IsNullOrEmpty(matchSource)) step.MatchSource = matchSource;
-
-                                    step.ApiIdentifier = this.Identifier;
-                                    step.TimeStamp = DateTime.UtcNow;
-
-                                    // persist the updated step back to the matching progress using safe mutation API
-                                    ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
-                                    {
-                                        var s = m.GetStepById(step.Id);
-                                        if (s != null)
-                                        {
-                                            if (!string.IsNullOrEmpty(download)) s.DownloadLink = download;
-                                            if (!string.IsNullOrEmpty(key)) s.JobKey = key;
-                                            if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
-                                            s.ApiIdentifier = this.Identifier;
-                                            s.TimeStamp = DateTime.UtcNow;
-                                            m.UpdateStep(s);
-                                        }
-                                    });
+                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, this.Identifier, DateTime.UtcNow);
                                 }
                             }
                         }

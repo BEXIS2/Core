@@ -100,16 +100,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 // update matching progress entry
                     if (stepLocal != null)
                     {
-                        // Persist change with safe mutation API (only latest step may be modified)
-                        ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
-                        {
-                            var s = m.GetStepById(stepLocal.Id);
-                            if (s != null)
-                            {
-                                s.ResultFileName = Path.GetFileName(downloadedFilepath);
-                                m.UpdateStep(s);
-                            }
-                        });
+                        ProgressHelper.AddResultFile(datasetId, versionId, stepLocal.Id, Path.GetFileName(downloadedFilepath));
                     }
 
                 // return filepath for client to use (or filename)
@@ -639,6 +630,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public JsonResult GenNewMatchInputFile(long datasetId, long versionId, string apiIdentifier)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (apiIdentifier == "" || apiIdentifier == null) throw new ArgumentException("apiIdentifier is invalid");
+
             var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
             if (user == null)
             {
@@ -674,7 +669,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 var filename = ProgressHelper.GenMatchingFileName(false, datasetId, newStepId);
 
                 // Append step using safe mutation API to avoid accidental overwrite of existing data
-                ProgressHelper.SaveMatchingProgress(datasetId, versionId, m => m.AddStep(newStepId, rows, filename, apiIdentifier));
+                ProgressHelper.AddStep(datasetId, versionId, newStepId, rows, filename, apiIdentifier);
             } catch (KeyNotFoundException ex)
             {
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict);
@@ -690,87 +685,36 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public JsonResult DeleteStep(long datasetId, long versionId, int stepId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
             var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
             if (user == null)
             {
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
             }
-            Debug.WriteLine("EXECUTING DeleteStep for datasetId: " + datasetId + ", versionId: " + versionId + ", stepId: " + stepId);
 
-            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-            Debug.WriteLine("Loaded matching progress for datasetId: " + datasetId + ", versionId: " + versionId + ". Steps count: " + (matchingProgress?.Steps?.Count ?? 0));
+            ProgressHelper.RemoveLastStep(datasetId, versionId, stepId);
 
-            // check the following:
-            // 1. is stepId equal to the latest stepId in the matchingProgress
-            // 2. this step must have done==false and resultFileName==""
-            // if either 1. or 2. is true, abort the function
             try
             {
-                if (matchingProgress == null || matchingProgress.Steps == null || matchingProgress.Steps.Count == 0)
-                {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "No matching steps found." }, HttpStatusCode.Conflict);
-                }
-
-                var latest = matchingProgress.GetLatestStep();
-                if (latest == null || latest.Id != stepId)
-                {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Only the latest step can be deleted." }, HttpStatusCode.Conflict);
-                }
-
-                // ensure step is not completed and no job/result/download in progress
-                if (latest.IsCompleted() || !string.IsNullOrEmpty(latest.ResultFileName) || !string.IsNullOrEmpty(latest.JobKey) || !string.IsNullOrEmpty(latest.DownloadLink))
-                {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Step cannot be deleted because it is already completed or in progress." }, HttpStatusCode.Conflict);
-                }
-
-                // remove the latest step using the safe mutate overload (ensures transition rules)
-                ProgressHelper.SaveMatchingProgress(datasetId, versionId, m =>
-                {
-                    var latestInModel = m.GetLatestStep();
-                    if (latestInModel == null || latestInModel.Id != stepId)
-                    {
-                        // throw to abort the save and signal to caller
-                        throw new InvalidOperationException("Only the latest step can be deleted.");
-                    }
-
-                    if (latestInModel.IsCompleted() || !string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
-                    {
-                        throw new InvalidOperationException("Step cannot be deleted because it is already completed or in progress.");
-                    }
-
-                    // find index and remove exactly one element
-                    int idx = m.Steps.FindIndex(s => s.Id == stepId);
-                    if (idx < 0)
-                    {
-                        throw new KeyNotFoundException("Step not found in matching progress.");
-                    }
-
-                    m.Steps.RemoveAt(idx);
-                });
-
                 // delete input file if present
-                string directory = ProgressHelper.GetMatchingDir(datasetId, versionId) ?? Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), ProgressHelper.MatchingFolderName, versionId.ToString());
+                string directory = ProgressHelper.GetMatchingDir(datasetId, versionId);
                 string inputFileName = ProgressHelper.GenMatchingFileName(false, datasetId, stepId);
                 string inputFilePath = Path.Combine(directory, inputFileName);
 
-                try
+                if (System.IO.File.Exists(inputFilePath))
                 {
-                    if (System.IO.File.Exists(inputFilePath))
-                    {
-                        System.IO.File.Delete(inputFilePath);
-                    }
+                    System.IO.File.Delete(inputFilePath);
                 }
-                catch (Exception ex)
-                {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Step removed from progress but failed to delete input file: " + ex.Message }, HttpStatusCode.InternalServerError);
-                }
-
-                return Json(new { success = true, id = datasetId });
             }
-            catch (Exception ex)
+            catch
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while deleting step: " + ex.Message }, HttpStatusCode.InternalServerError);
+                // if for some reason, the input file can not be removed, ignore it
             }
+
+            return Json(new { success = true, id = datasetId });
         }
 
         [JsonNetFilter]
@@ -805,7 +749,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (!Directory.Exists(directory))
             {
-                Debug.WriteLine("SaveMatchingProgress: dataset directory does not exist: " + directory);
                 return JsonWithStatus(new { success = false, id = datasetId, message = "No matching input file found on disk." }, HttpStatusCode.Conflict);
             }
 

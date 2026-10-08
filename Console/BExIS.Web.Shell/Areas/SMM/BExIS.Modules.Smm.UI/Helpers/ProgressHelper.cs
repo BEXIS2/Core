@@ -1,4 +1,5 @@
-﻿using BExIS.Modules.Smm.UI.Models;
+﻿using BExIS.Dim.Entities.Mappings;
+using BExIS.Modules.Smm.UI.Models;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -135,182 +136,121 @@ namespace BExIS.Modules.Smm.UI.Helpers
             }
         }
 
-        // Safer saving API: load authoritative model from disk, apply a mutation action, validate transition rules
-        // (only appending a step or modifying the latest step is allowed), then atomically persist the change.
-        public static void SaveMatchingProgress(long datasetId, long versionId, Action<MatchingProgressModel> mutate)
+        public static void AddStep(long datasetId, long versionId, int id, int numRows, string inputFileName, string apiIdentifier)
         {
-            if (mutate == null) throw new ArgumentNullException(nameof(mutate));
+            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
+            matchingProgress.AddStep(id, numRows, inputFileName, apiIdentifier);
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void AddResultFile(long datasetId, long versionId, int stepId, string resultFileName)
+        {
+            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.ResultFileName = resultFileName;
+                matchingProgress.UpdateStep(s);
+            }
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void RemoveLastStep(long datasetId, long versionId, int stepId)
+        {
+            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+
+            if (matchingProgress == null || matchingProgress.Steps == null || matchingProgress.Steps.Count == 0)
+            {
+                throw new InvalidOperationException($"The step {stepId} you were trying to delete does not exist.");
+            }
+
+            var latestInModel = matchingProgress.GetLatestStep();
+            if (latestInModel == null || latestInModel.Id != stepId)
+            {
+                // throw to abort the save and signal to caller
+                throw new InvalidOperationException("Only the latest step can be deleted.");
+            }
+
+            if (latestInModel.IsCompleted() || !string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
+            {
+                throw new InvalidOperationException($"The selected step {stepId} has associated results and thus can not be deleted.");
+            }
+
+            // find index and remove exactly one element
+            int idx = matchingProgress.Steps.FindIndex(s => s.Id == stepId);
+            if (idx < 0)
+            {
+                throw new KeyNotFoundException("Step not found in matching progress.");
+            }
+
+            matchingProgress.Steps.RemoveAt(idx);
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string apiIdentifier, DateTime timeStamp)
+        {
+            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                if (!string.IsNullOrEmpty(downloadLink)) s.DownloadLink = downloadLink;
+                if (!string.IsNullOrEmpty(jobKey)) s.JobKey = jobKey;
+                if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
+                s.ApiIdentifier = apiIdentifier;
+                s.TimeStamp = timeStamp;
+                matchingProgress.UpdateStep(s);
+            }
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void SaveMatchingProgress(long datasetId, long versionId, MatchingProgressModel model)
+        {
             string directory = RequireMatchingDir(datasetId, versionId);
             string filepath = Path.Combine(directory, MatchingProgressFilename);
 
-            const int maxAttempts = 3;
-            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            // serialize
+            string json;
+            try
             {
-                MatchingProgressModel before = null;
-                MatchingProgressModel after = null;
+                json = JsonConvert.SerializeObject(model, Formatting.Indented);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException($"Failed to serialize matching progress data for Dataset {model.DatasetId}.", ex);
+            }
 
-                bool fileExists = File.Exists(filepath);
+            // write atomically
+            try
+            {
+                // write to temp file in same directory
+                string temp = filepath + ".tmp";
+                File.WriteAllText(temp, json, Encoding.UTF8);
 
-                if (fileExists)
+                if (File.Exists(filepath))
                 {
-                    try
-                    {
-                        string content = File.ReadAllText(filepath, Encoding.UTF8);
-                        before = string.IsNullOrWhiteSpace(content)
-                            ? new MatchingProgressModel { DatasetId = datasetId, VersionId = versionId, Steps = new List<StepEntry>() }
-                            : JsonConvert.DeserializeObject<MatchingProgressModel>(content);
-                    }
-                    catch (IOException ex)
-                    {
-                        throw new InvalidOperationException($"Failed to read matching progress file for datasetId {datasetId} and versionId {versionId}.", ex);
-                    }
+                    // create a timestamped backup
+                    string backup = filepath + ".bak";
+                    File.Replace(temp, filepath, backup);
                 }
                 else
                 {
-                    before = new MatchingProgressModel { DatasetId = datasetId, VersionId = versionId, Steps = new List<StepEntry>() };
+                    // move into place
+                    File.Move(temp, filepath);
                 }
 
-                // deep clone 'before' to 'after' so mutate works on a copy
-                var cloned = JsonConvert.DeserializeObject<MatchingProgressModel>(JsonConvert.SerializeObject(before));
-                after = cloned ?? new MatchingProgressModel { DatasetId = datasetId, VersionId = versionId, Steps = new List<StepEntry>() };
-
-                // apply caller mutation
-                mutate(after);
-
-                // basic sanity: dataset/version should not change
-                after.DatasetId = before.DatasetId;
-                after.VersionId = before.VersionId;
-
-                // validate allowed transition
-                if (!IsValidTransition(before, after))
-                {
-                    throw new InvalidOperationException("Illegal change detected in matching progress. Only appending a step or modifying the latest step is allowed.");
-                }
-
-                // serialize
-                string json;
-                try
-                {
-                    json = JsonConvert.SerializeObject(after, Formatting.Indented);
-                }
-                catch (JsonException ex)
-                {
-                    throw new InvalidOperationException($"Failed to serialize matching progress data for Dataset {datasetId}.", ex);
-                }
-
-                // write atomically
-                try
-                {
-                    // write to temp file in same directory
-                    string temp = filepath + ".tmp";
-                    File.WriteAllText(temp, json, Encoding.UTF8);
-
-                    if (File.Exists(filepath))
-                    {
-                        // create a timestamped backup
-                        string backup = filepath + ".bak";
-                        File.Replace(temp, filepath, backup);
-                    }
-                    else
-                    {
-                        // move into place
-                        File.Move(temp, filepath);
-                    }
-
-                    // success
-                    return;
-                }
-                catch (IOException)
-                {
-                    // maybe concurrent write, retry
-                    System.Threading.Thread.Sleep(50);
-                    continue;
-                }
+                // success
+                return;
             }
-
-            throw new IOException("Failed to save matching progress after multiple attempts due to concurrent modifications.");
-        }
-
-        // Validate that the only changes between before and after are either:
-        // - appending one or more steps at the end (previous steps unchanged)
-        // - or modifying fields of the last step only (previous steps unchanged and no count change)
-        private static bool IsValidTransition(MatchingProgressModel before, MatchingProgressModel after)
-        {
-            if (before == null || after == null) return false;
-
-            var bSteps = before.Steps ?? new List<StepEntry>();
-            var aSteps = after.Steps ?? new List<StepEntry>();
-
-            Debug.WriteLine("Debugging IsValidTransition:");
-            Debug.WriteLine(bSteps);
-            Debug.WriteLine(aSteps);
-
-            // allow removal of exactly the latest step (one-step rollback) OR no removal
-            if (aSteps.Count < bSteps.Count)
+            catch (IOException ex)
             {
-                // permit removing exactly one step (the latest) when all previous steps are identical
-                if (aSteps.Count == bSteps.Count - 1)
-                {
-                    for (int i = 0; i < aSteps.Count; i++)
-                    {
-                        if (!StepEquals(bSteps[i], aSteps[i])) return false;
-                    }
-                    // removal of the last step is allowed
-                }
-                else
-                {
-                    return false;
-                }
+                throw new IOException(ex.Message);
             }
-
-            // ensure all previous steps (except possibly the last) are identical by Id and stable fields
-            int common = Math.Min(bSteps.Count, aSteps.Count);
-            for (int i = 0; i < common; i++)
-            {
-                var bs = bSteps[i];
-                var as_ = aSteps[i];
-                if (i < bSteps.Count - 1)
-                {
-                    // for all but the last original step they must be identical
-                    if (!StepEquals(bs, as_)) return false;
-                }
-                else
-                {
-                    // last original step: allow changes only if step count did not change (i.e., modification of latest)
-                    if (aSteps.Count == bSteps.Count)
-                    {
-                        // allow modification of last step -> no further checks here
-                    }
-                    else
-                    {
-                        // if new steps appended, the previous steps must be identical
-                        if (!StepEquals(bs, as_)) return false;
-                    }
-                }
-            }
-
-            // dataset-level fields should not change
-            if (before.DatasetId != after.DatasetId) return false;
-            if (before.VersionId != after.VersionId) return false;
-            if (before.NumRowsGlobal != after.NumRowsGlobal) return false;
-
-            return true;
-        }
-
-        private static bool StepEquals(StepEntry a, StepEntry b)
-        {
-            if (a == null && b == null) return true;
-            if (a == null || b == null) return false;
-            return a.Id == b.Id
-                && a.NumRows == b.NumRows
-                && string.Equals(a.InputFileName, b.InputFileName, StringComparison.Ordinal)
-                && string.Equals(a.ResultFileName, b.ResultFileName, StringComparison.Ordinal)
-                && string.Equals(a.ApiIdentifier, b.ApiIdentifier, StringComparison.Ordinal)
-                && string.Equals(a.DownloadLink, b.DownloadLink, StringComparison.Ordinal)
-                && string.Equals(a.MatchSource, b.MatchSource, StringComparison.Ordinal)
-                && string.Equals(a.JobKey, b.JobKey, StringComparison.Ordinal)
-                && a.TimeStamp == b.TimeStamp;
         }
 
         public static void CreateHeaderMappingsFile(HeaderMappingsModel data, long datasetId, long versionId)
@@ -339,35 +279,6 @@ namespace BExIS.Modules.Smm.UI.Helpers
             catch (IOException ex)
             {
                 throw new InvalidOperationException($"I/O error while writing header mappings file at '{filepath}'.", ex);
-            }
-        }
-
-        // Persist the provided MatchingProgressModel to the dataset's matching_progress.json file.
-        // This method will overwrite the file regardless of whether it already exists.
-        public static void SaveMatchingProgress(MatchingProgressModel model, long datasetId, long versionId)
-        {
-            if (model == null)
-            {
-                throw new ArgumentNullException(nameof(model), "MatchingProgressModel cannot be null.");
-            }
-
-            string directory = RequireMatchingDir(datasetId, versionId);
-            string filepath = Path.Combine(directory, MatchingProgressFilename);
-
-            try
-            {
-                string json = JsonConvert.SerializeObject(model, Formatting.Indented);
-
-                // Overwrite the file (or create it if missing)
-                File.WriteAllText(filepath, json, Encoding.UTF8);
-            }
-            catch (JsonException ex)
-            {
-                throw new InvalidOperationException($"Failed to serialize matching progress data for Dataset {datasetId}.", ex);
-            }
-            catch (IOException ex)
-            {
-                throw new InvalidOperationException($"I/O error while writing matching progress file at '{filepath}'.", ex);
             }
         }
 
