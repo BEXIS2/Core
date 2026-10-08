@@ -74,6 +74,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public async Task<JsonResult> StartDownloadResultFile(long datasetId, long versionId, int stepId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
             ResolveUserAndRights(datasetId);
             var matchingProgressLocal = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
@@ -116,6 +120,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
         // Returns status information about a matching result file (exists, downloading, matching progress coherence)
         public JsonResult GetMatchingFileStatus(long datasetId, long versionId, int stepId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
             ResolveUserAndRights(datasetId);
 
             // check for matching directory
@@ -368,18 +376,18 @@ namespace BExIS.Modules.Smm.UI.Controllers
             // basic model binding validation: ensure payload present and DatasetId provided (>0)
             if (request.Data == null)
             {
-                return JsonWithStatus(new { success = false, message = "Request body missing or invalid." }, HttpStatusCode.BadRequest);
+                throw new ArgumentException("Request body missing");
             }
 
             var data = request.Data;
             var datasetId = data.DatasetId;
             var versionId = request.VersionId;
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
 
             if (!ModelState.IsValid)
             {
-                // var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
-                // if (!errors.Any()) errors.Add("Invalid request payload.");
-                return JsonWithStatus(new { success = false, message = "Validation failed." }, HttpStatusCode.BadRequest);
+                throw new ArgumentException("Failed to validate input data");
             }
 
             ResolveUserAndRights(datasetId);
@@ -404,6 +412,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
             It should then call the DataStatistic API with the given dataset id and variable id and create a SpeciesMatchingResult for each
             individual name. The API call needs to be authenticated with a JWT token, which we can generate here with a custom method. 
              */
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
 
             var user = ResolveUserAndRights(datasetId);
 
@@ -529,6 +539,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
         // Used to display the overall state of the matching results in the frontend, and to allow users to filter and edit.
         public JsonResult ViewTailored(long datasetId, long versionId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+
             ResolveUserAndRights(datasetId);
 
             var result = MatchingResultHelper.GetAll(datasetId, versionId);
@@ -552,6 +565,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public JsonResult ViewProgress(long datasetId, long versionId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+
             ResolveUserAndRights(datasetId);
 
             // header mappings
@@ -679,6 +695,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public async Task<JsonResult> MatchFileByStepId(long datasetId, long versionId, int stepId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
             ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
@@ -769,6 +789,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public JsonResult ViewMatchingResult(long datasetId, long versionId, int stepId)
         {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
             ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
@@ -852,13 +876,15 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public JsonResult AcceptMatches(AcceptMatchesRequestModel request)
         {
-            if (request == null) return JsonWithStatus(new { success = false, message = "Request body missing or invalid." }, HttpStatusCode.BadRequest);
-
-            if (!ModelState.IsValid) return JsonWithStatus(new { success = false, message = "Validation failed." }, HttpStatusCode.BadRequest);
+            if (request == null) throw new ArgumentException("Request body missing");
+            if (!ModelState.IsValid) throw new ArgumentException("Failed to validate input data");
             
             var datasetId = request.DatasetId;
             var versionId = request.VersionId;
             var stepId = request.StepId;
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
 
             ResolveUserAndRights(datasetId);
 
@@ -892,11 +918,11 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public JsonResult ApplyTailorEdits(long datasetId, long versionId, TailorEdit[] edits)
         {
-            // Debug.WriteLine("Received request to apply tailor edits...");
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
 
-            if (edits == null) return JsonWithStatus(new { success = false, message = "Request body missing or invalid." }, HttpStatusCode.BadRequest);
-
-            if (!ModelState.IsValid) return JsonWithStatus(new { success = false, message = "Validation failed." }, HttpStatusCode.BadRequest);
+            if (edits == null) throw new ArgumentException("Edits are missing");
+            if (!ModelState.IsValid) throw new ArgumentException("Failed to validate input data");
 
             ResolveUserAndRights(datasetId);
 
@@ -962,7 +988,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
 
         // Returns the datastructure id for the given dataset id, or null if not found or on error
-        private long? GetDatastructureIdFromDatasetId(long datasetId)
+        private static long? GetDatastructureIdFromDatasetId(long datasetId)
         {
             try
             {
