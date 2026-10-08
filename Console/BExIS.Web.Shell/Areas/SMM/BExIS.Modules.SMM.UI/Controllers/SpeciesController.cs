@@ -74,12 +74,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public async Task<JsonResult> StartDownloadResultFile(long datasetId, long versionId, int stepId)
         {
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
-
+            ResolveUserAndRights(datasetId);
             var matchingProgressLocal = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
             try
@@ -121,11 +116,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         // Returns status information about a matching result file (exists, downloading, matching progress coherence)
         public JsonResult GetMatchingFileStatus(long datasetId, long versionId, int stepId)
         {
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
+            ResolveUserAndRights(datasetId);
 
             // check for matching directory
             var directory = ProgressHelper.GetMatchingDir(datasetId, versionId);
@@ -222,11 +213,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             const string EntityName = "Dataset";
             const RightType RightTypeCondition = RightType.Write;
 
-            var user = ResolveRouteUser(out ActionResult userError);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, message = "User could not be resolved from route." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
+            var user = ResolveRouteUser(out string userError);
 
             string username = user.Name;
             // TODO: - CHANGE - JUST FOR TESTING
@@ -395,11 +382,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 return JsonWithStatus(new { success = false, message = "Validation failed." }, HttpStatusCode.BadRequest);
             }
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             if (ProgressHelper.HasHeaderMappings(datasetId, versionId))
             {
@@ -422,11 +405,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             individual name. The API call needs to be authenticated with a JWT token, which we can generate here with a custom method. 
              */
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            var user = ResolveUserAndRights(datasetId);
 
             // load header mappings for this dataset
             var headerMappings = ProgressHelper.LoadHeaderMappings(datasetId, versionId);
@@ -444,12 +423,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             // generate token for local api call
-            string jwtToken = GenerateCustomJwtToken();
-            if (jwtToken == null)
-            {
-                Debug.WriteLine("JWT token generation failed.");
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Could not call internal API. Please try again later." }, HttpStatusCode.Conflict);
-            }
+            string jwtToken = GenerateCustomJwtToken(out string tokenError) ?? throw new InvalidOperationException("Failed to generate local API token");
 
             var result = await TailorDataset(datasetId, targetVariableId.Value, jwtToken);
             var list_result = JsonConvert.DeserializeObject<List<ApiDataStatisticModel>>(result.Content);
@@ -555,11 +529,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         // Used to display the overall state of the matching results in the frontend, and to allow users to filter and edit.
         public JsonResult ViewTailored(long datasetId, long versionId)
         {
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
+            ResolveUserAndRights(datasetId);
 
             var result = MatchingResultHelper.GetAll(datasetId, versionId);
 
@@ -582,11 +552,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public JsonResult ViewProgress(long datasetId, long versionId)
         {
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
+            ResolveUserAndRights(datasetId);
 
             // header mappings
             bool hasHeaderMappings = ProgressHelper.HasHeaderMappings(datasetId, versionId);
@@ -634,11 +600,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
             if (apiIdentifier == "" || apiIdentifier == null) throw new ArgumentException("apiIdentifier is invalid");
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
@@ -689,11 +651,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
             if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             ProgressHelper.RemoveLastStep(datasetId, versionId, stepId);
 
@@ -721,12 +679,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpPost]
         public async Task<JsonResult> MatchFileByStepId(long datasetId, long versionId, int stepId)
         {
-            Debug.WriteLine("EXECUTING MatchNextFile");
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
@@ -816,11 +769,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public JsonResult ViewMatchingResult(long datasetId, long versionId, int stepId)
         {
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized, JsonRequestBehavior.AllowGet);
-            }
+            ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
@@ -911,11 +860,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             var versionId = request.VersionId;
             var stepId = request.StepId;
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
@@ -953,11 +898,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (!ModelState.IsValid) return JsonWithStatus(new { success = false, message = "Validation failed." }, HttpStatusCode.BadRequest);
 
-            var user = ResolveUserAndRights(datasetId, out ActionResult errorResult);
-            if (user == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Authentification error." }, HttpStatusCode.Unauthorized);
-            }
+            ResolveUserAndRights(datasetId);
 
             // Debug.WriteLine("Received request to apply tailor edits for dataset " + datasetId + " version " + versionId);
 
@@ -1045,123 +986,86 @@ namespace BExIS.Modules.Smm.UI.Controllers
         }
 
         // Returns a custom JWT token for authenticating internal API calls
-        private string GenerateCustomJwtToken()
+        private string GenerateCustomJwtToken(out string errorResult)
         {
+            errorResult = null;
+            var user = ResolveRouteUser(out string userError);
+            if (user == null)
+            {
+                errorResult = userError;
+                return null;
+            }
+
             try
             {
                 var jwtConfiguration = GeneralSettings.JwtConfiguration;
 
-                var user = ResolveRouteUser(out ActionResult userError);
+                var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtConfiguration.IssuerSigningKey));
+                var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
-                Debug.WriteLine(user.DisplayName, " ", user.Email, " ", user.Id);
 
-                if (user != null)
+                //Create a List of Claims, Keep claims name short
+                var permClaims = new List<Claim>
                 {
+                    new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                    new Claim(ClaimTypes.Name, user.UserName)
+                };
 
-                    var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtConfiguration.IssuerSigningKey));
-                    var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+                //Create Security Token object by giving required parameters
+                var token = new JwtSecurityToken(jwtConfiguration.ValidIssuer,
+                    jwtConfiguration.ValidAudience,
+                    permClaims,
+                    notBefore: DateTime.Now,
+                    expires: jwtConfiguration.ValidLifetime > 0 ? DateTime.Now.AddHours(jwtConfiguration.ValidLifetime) : DateTime.MaxValue,
+                    signingCredentials: credentials);
 
-
-                    //Create a List of Claims, Keep claims name short
-                    var permClaims = new List<Claim>
-                {
-                        new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                        new Claim(ClaimTypes.Name, user.UserName)
-                    };
-
-
-                    //Create Security Token object by giving required parameters
-                    var token = new JwtSecurityToken(jwtConfiguration.ValidIssuer,
-                        jwtConfiguration.ValidAudience,
-                        permClaims,
-                        notBefore: DateTime.Now,
-                        expires: jwtConfiguration.ValidLifetime > 0 ? DateTime.Now.AddHours(jwtConfiguration.ValidLifetime) : DateTime.MaxValue,
-                        signingCredentials: credentials);
-
-                    var jwtToken = new JwtSecurityTokenHandler().WriteToken(token);
-                    return jwtToken;
-                }
-                else
-                {
-                    return null;
-                }
+                var jwtToken = new JwtSecurityTokenHandler().WriteToken(token);
+                return jwtToken;
             
             }
-            catch (Exception ex)
+            catch
             {
+                errorResult = "Found User but failed to generate token";
                 return null;
             }
         }
 
         // Resolves user from route and checks write rights for the given datasetId. Returns the user if successful, otherwise null
-        private User ResolveUserAndRights(long datasetId, out ActionResult errorResult)
+        private User ResolveUserAndRights(long datasetId)
         {
-            errorResult = null;
-            var user = ResolveRouteUser(out ActionResult userError);
-            if (user == null)
+            var user = ResolveRouteUser(out string userError) ?? throw new UnauthorizedAccessException(userError);
+
+            if (!EnsureUserHasWriteRights(user.UserName, datasetId, out string rightsError))
             {
-                errorResult = Json(new { success = false, id = datasetId, message = "User could not be resolved from route." });
-                return null;
+                throw new UnauthorizedAccessException(rightsError);
             }
-            if (!EnsureUserHasWriteRights(user.UserName, datasetId, out ActionResult rightsError))
-            {
-                errorResult = Json(new { success = false, id = datasetId, message = "User has no write rights for this dataset." });
-                return null;
-            }
+
             return user;
         }
 
         // Resolves and returns user from the current HttpContext, or null if not possible
-        private User ResolveRouteUser(out ActionResult errorResult)
+        private User ResolveRouteUser(out string errorResult)
         {
             errorResult = null;
-            try
+            // try token-based resolution first
+            var user = BExISAuthorizeHelper.GetUserFromAuthorizationAsync(HttpContext).Result;
+            if (user == null)
             {
-                // try token-based resolution first
-                var user = BExISAuthorizeHelper.GetUserFromAuthorizationAsync(HttpContext).Result;
-                if (user != null)
-                {
-                    Debug.WriteLine("User resolved from token: " + user.Name);
-                    return user;
-                }
-
-                // fallback: try to find a user named 'erik'
-                var fallback = _userManager.Users.FirstOrDefault(u => u.Name == "erik");
-                if (fallback != null)
-                {
-                    Debug.WriteLine("User 'erik' found and used as fallback.");
-                    return fallback;
-                }
-
-                // final fallback: any available user (default)
-                var any = _userManager.Users.FirstOrDefault();
-                if (any != null)
-                {
-                    Debug.WriteLine("No specific user found; using any available user: " + any.Name);
-                    return any;
-                }
-
-                Debug.WriteLine("Resolving Route User failed.");
-                errorResult = Json(new { success = false, message = "User not found in route data." });
-                return null;
+                errorResult = "User not found";
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine("Error resolving user: " + ex.ToString());
-                errorResult = Json(new { success = false, message = "Error while resolving user." });
-                return null;
-            }
+
+            return user;
         }
 
         // Returns TRUE IF the given username has Write rights on the specified datasetId, ELSE FALSE
-        private bool EnsureUserHasWriteRights(string username, long datasetId, out ActionResult errorResult)
+        private static bool EnsureUserHasWriteRights(string username, long datasetId, out string errorResult)
         {
             errorResult = null;
 
             if (string.IsNullOrWhiteSpace(username))
             {
-                errorResult = Json(new { success = false, id = datasetId, message = "Username is missing." });
+                errorResult = "Username is missing";
                 return false;
             }
 
@@ -1171,7 +1075,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 bool hasRights = entityPermissionManager.HasEffectiveRightsAsync(username, typeof(Dataset), datasetId, RightType.Read).Result;
                 if (!hasRights)
                 {
-                    errorResult = Json(new { success = false, id = datasetId, message = "User has no rights to read the given dataset." });
+                    errorResult = "User has no rights to read the given dataset.";
                     return false;
                 }
 
@@ -1180,7 +1084,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             catch (Exception ex)
             {
                 Debug.WriteLine("Error while checking permissions: " + ex.ToString());
-                errorResult = Json(new { success = false, id = datasetId, message = "Error while checking permissions." });
+                errorResult = "Error while checking permissions.";
                 return false;
             }
         }
