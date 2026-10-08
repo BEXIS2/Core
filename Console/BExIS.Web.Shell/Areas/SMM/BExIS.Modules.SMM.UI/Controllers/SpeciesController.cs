@@ -50,16 +50,18 @@ namespace BExIS.Modules.Smm.UI.Controllers
     {
         private readonly UserManager _userManager;
 
+        // Provides access to file based matching Api functions (file creation, - reading, matching via request, ...)
+        readonly MatchingApiProvider matchingApiProvider = new MatchingApiProvider();
+
+        // used only for accessing local DataStatistics api
+        private static readonly HttpClient _httpClient = new HttpClient();
+
         public SpeciesController(UserManager userManager)
         {
             _userManager = userManager;
         }
 
         // GET: Species
-
-        // Provides access to file based matching Api functions (file creation, - reading, matching via request, ...)
-        MatchingApiProvider matchingApiProvider = new Helpers.MatchingAPIs.MatchingApiProvider();
-
         public ActionResult Index()
         {
             string module = "SMM";
@@ -208,10 +210,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 return JsonWithStatus(new { success = false, id = datasetId, message = "Error while checking matching file status." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
             }
         }
-
-
-
-        private static readonly HttpClient _httpClient = new HttpClient();
 
         [JsonNetFilter]
         [HttpGet]
