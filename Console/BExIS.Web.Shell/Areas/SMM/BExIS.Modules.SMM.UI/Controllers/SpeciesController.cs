@@ -386,7 +386,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (ProgressHelper.HasHeaderMappings(datasetId, versionId))
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Header Mappings already exist and cannot be directly overwritten." }, HttpStatusCode.InternalServerError);
+                throw new InvalidOperationException("Header Mappings already exist and cannot be directly overwritten");
             }
 
             ProgressHelper.CreateHeaderMappingsFile(data, datasetId, versionId);
@@ -408,21 +408,16 @@ namespace BExIS.Modules.Smm.UI.Controllers
             if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
 
             var user = ResolveUserAndRights(datasetId);
+            
+            if (ProgressHelper.HasMatchingProgress(datasetId, versionId))
+            {
+                throw new InvalidOperationException("Matching progress file already exists for this dataset. Please complete or reset existing matching progress before starting a new tailoring process.");
+            }
 
-            // load header mappings for this dataset
             var headerMappings = ProgressHelper.LoadHeaderMappings(datasetId, versionId);
 
             // find variable id for scientific name field
-            long? targetVariableId = headerMappings.GetVariableIdForScientificName();
-            if (targetVariableId == null) {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No variable mapped for scientific name found in header mappings." }, HttpStatusCode.Conflict);
-            }
-
-            // check matching progress
-            if (ProgressHelper.HasMatchingProgress(datasetId, versionId))
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Matching progress file already exists for this dataset. Please complete or reset existing matching progress before starting a new tailoring process." }, HttpStatusCode.Conflict);
-            }
+            long? targetVariableId = headerMappings.GetVariableIdForScientificName() ?? throw new InvalidOperationException("No variable mapped for scientific name found in header mappings");
 
             // generate token for local api call
             string jwtToken = GenerateCustomJwtToken(out string tokenError) ?? throw new InvalidOperationException("Failed to generate local API token");
@@ -433,7 +428,19 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (!result.IsSuccess)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Api call failed " + result.Content }, HttpStatusCode.BadRequest);
+                throw new InvalidOperationException("Failed to tailor dataset: " + result.Content);
+            }
+
+            // check if rows present in API result
+            if (json_result.uniqueValues == null || json_result.uniqueValues.Rows.Count <= 0)
+            {
+                throw new InvalidOperationException("DataStatisticApi returned no meaningful result");
+            }
+
+            // check if expected column "var" is present in the API result
+            if (!json_result.uniqueValues.Columns.Contains("var"))
+            {
+                throw new InvalidOperationException("Column variable 'var' was missing on the Api result");
             }
 
             using (var speciesMatchingResultManager = new SpeciesMatchingResultManager())
@@ -442,18 +449,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             {
                 try
                 {
-                    // check if rows present in API result
-                    if (json_result.uniqueValues == null || json_result.uniqueValues.Rows.Count <= 0)
-                    {
-                        return JsonWithStatus(new { success = false, id = datasetId, message = "DataStatisticApi returned no meaningful result." }, HttpStatusCode.Conflict);
-                    }
-
-                    // check if expected column "var" is present in the API result
-                    if (!json_result.uniqueValues.Columns.Contains("var"))
-                    {
-                        return JsonWithStatus(new { success = false, id = datasetId, message = "Column variable 'var' was missing on the Api result." }, HttpStatusCode.Conflict);
-                    }
-
                     var repo = uow.GetRepository<SpeciesMatchingResult>();
                     var dataset = datasetManager.DatasetRepo.Get(datasetId);
                     var placeHolderTimeStamp = DateTime.Now;
@@ -465,7 +460,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                     // If there are already matches for the same dataset version, do not allow re-tailoring the same version
                     if (hasMatchesForThisVersion)
                     {
-                        return JsonWithStatus(new { success = false, id = datasetId, message = "Species matching results already exist for this dataset version. Please complete or reset existing matching progress before starting a new tailoring process." }, HttpStatusCode.BadRequest);
+                        throw new InvalidOperationException("Species matching results already exist for this dataset version. Please complete or reset existing matching progress before starting a new tailoring process.");
                     }
 
                     // Build a set of already processed original names for the dataset (across all versions)
@@ -517,8 +512,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 {
                     // ignore on failure to avoid partial commits and inconsistent state; the user can then try again after fixing the underlying issue
                     uow.Ignore();
-                    Debug.WriteLine("Custom exception catch in Tailor.");
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "An error occured while processing the Api result: " + ex.Message }, HttpStatusCode.InternalServerError);
+                    throw new Exception("An unexpected Error occured while processing the Datastatistics Api result: " + ex.Message);
                 }
             }
 
@@ -540,17 +534,16 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (result == null)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching results found for this dataset." }, HttpStatusCode.NotFound, JsonRequestBehavior.AllowGet);
-            } else
-            {
-                return Json(new
-                {
-                    succes = true,
-                    id = datasetId,
-                    message = result
-                }, JsonRequestBehavior.AllowGet
-                );
+                throw new InvalidOperationException("No matching results found for this dataset");
             }
+
+            return Json(new
+            {
+                succes = true,
+                id = datasetId,
+                message = result
+            }, JsonRequestBehavior.AllowGet
+            );
         }
 
         [JsonNetFilter]
@@ -614,25 +607,25 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (!matchingProgress.AllStepsCompleted())
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Not all matching steps are completed yet. Please complete existing steps before generating a new matching input file." }, HttpStatusCode.Conflict);
+                throw new InvalidOperationException("Not all matching steps are completed yet. Please complete existing steps before generating a new matching input file.");
             }
 
             var newStepId = matchingProgress.GetNewId();
             var datastructureId = GetDatastructureIdFromDatasetId(datasetId);
             if (datastructureId == null)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Dataset or datastructure not found." }, HttpStatusCode.NotFound);
+                throw new InvalidOperationException("Dataset or datastructure not found");
             }
 
+            MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
             try
             {
-                MatchingApiBase apiBase =  matchingApiProvider.GetApi(apiIdentifier);
                 var (FilePath, RowCount) = apiBase.GenerateInputFile(datasetId, datastructureId.Value, versionId, newStepId);
                 string filepath = FilePath;
                 int rows = RowCount;
                 if (filepath == null)
                 {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Could not generate MatchingInput file." }, HttpStatusCode.Conflict);
+                    throw new InvalidOperationException("Could not generate MatchingInput file");
                 }
 
                 // this is double generated, but simpler
@@ -640,12 +633,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
                 // Append step using safe mutation API to avoid accidental overwrite of existing data
                 ProgressHelper.AddStep(datasetId, versionId, newStepId, rows, filename, apiIdentifier);
-            } catch (KeyNotFoundException ex)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict);
             } catch (Exception ex)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while generating matching input file: " + ex.Message  }, HttpStatusCode.InternalServerError);
+                throw new Exception("Unexpected error while generating matching input file: " + ex.Message);
             }
 
             return Json(new { success = true, data = new { id = datasetId, stepId = newStepId }, message = "Matching input file generated." });
@@ -693,30 +683,18 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             ResolveUserAndRights(datasetId);
 
+            string directory = ProgressHelper.GetMatchingDir(datasetId, versionId) ?? throw new InvalidOperationException($"The data you requested does not exist for datasetId {datasetId}, versionId {versionId}");
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
-            StepEntry step = matchingProgress.GetStepById(stepId);
-            if (step == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Step not found." }, HttpStatusCode.Conflict);
-            }
+            StepEntry step = matchingProgress.GetStepById(stepId) ?? throw new InvalidOperationException($"Step {stepId} not found.");
 
             if (!step.IsReadyToMatch())
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Step is not ready to match. Either no input file available or step is already completed." }, HttpStatusCode.Conflict);
+                throw new InvalidOperationException("Step is not ready to match. Either no input file available or step is already completed.");
             }
 
             string nextFileName = step.InputFileName;
             string apiIdentifier = step.ApiIdentifier;
-
-            // TODO: - pfad logik vereinfachen
-            string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), ProgressHelper.MatchingFolderName, versionId.ToString());
-
-            if (!Directory.Exists(directory))
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No matching input file found on disk." }, HttpStatusCode.Conflict);
-            }
-
             string filepath = Path.Combine(directory, nextFileName);
 
             try
@@ -763,17 +741,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
                 return Json(new { success = true, data = response.Message });
             }
-            catch (ArgumentException ex)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = ex.Message }, HttpStatusCode.Conflict);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict);
-            }
             catch (Exception ex)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while generating matching input file: " + ex.Message }, HttpStatusCode.InternalServerError);
+                throw new Exception("Unexpected error while generating matching input file: " + ex.Message);
             }
         }
 
@@ -791,24 +761,17 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             if (!matchingProgress.IsCompletedById(stepId))
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No valid matching job found in the matching progress data for the given stepId." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
+                throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
             }
 
-            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId) ?? throw new InvalidOperationException("No result file found");
 
-            if (filepath == null)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No result file found." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
+            var apiIdentifier = matchingProgress.GetApiIdentifierById(stepId);
+            MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
 
             try
             {
-                var apiIdentifier = matchingProgress.GetApiIdentifierById(stepId);
-                Debug.WriteLine("SEARCHING MATCHING PROGRESS FOR: " + datasetId.ToString() + " " + versionId.ToString());
-                Debug.WriteLine("API IDENTIFIER: " + apiIdentifier);
-                MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
                 var matchingResults = apiBase.ReadResultFile(filepath);
-
                 var acceptableMatchTypes = apiBase.GetAcceptableMatchTypes();
 
                 // If matching results were read, build a set of IDs from the file and then
@@ -850,17 +813,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
                 return Json(new { success = true, matchingResults, acceptableMatchTypes, speciesMatchingResults = dbResults }, JsonRequestBehavior.AllowGet);
             }
-            catch (ArgumentException ex)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = ex.Message }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
             catch (Exception ex)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while generating matching input file: " + ex.Message }, HttpStatusCode.InternalServerError, JsonRequestBehavior.AllowGet);
+                throw new Exception("Unexpected error while generating matching input file: " + ex.Message);
             }
         }
 
@@ -882,9 +837,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
 
+            // TODO - rename/refine Step Completed logic
             if (!matchingProgress.IsCompletedById(stepId))
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "No valid matching job found in the matching progress data for the given stepId." }, HttpStatusCode.Conflict);
+                throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
             }
 
             try
@@ -899,7 +855,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 apiBase.AcceptMatches(datasetId, versionId, step, matchIdsSet);
             } catch (Exception ex)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Error: " + ex.Message }, HttpStatusCode.BadRequest);
+                throw new Exception("Unexpected error while generating matching input file: " + ex.Message);
             }
 
             // matchIdsSet is now available for efficient contains checks further down the method
@@ -925,7 +881,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 var result = MatchingResultHelper.ApplyTailorEdits(datasetId, versionId, edits.ToList());
                 if (result == false)
                 {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Failed to apply edits." }, HttpStatusCode.InternalServerError);
+                    throw new InvalidOperationException("Failed to apply edits");
                 }
 
                 // Debug.WriteLine("Successfully applied tailor edits for dataset " + datasetId + " version " + versionId);
@@ -934,8 +890,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
             catch (Exception ex)
             {
-                // Debug.WriteLine("Error while applying tailor edits for dataset " + datasetId + " version " + versionId + ": " + ex);
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Error while applying edits: " + ex.Message }, HttpStatusCode.BadRequest);
+                throw new Exception("Unexpected error while generating matching input file: " + ex.Message);
             }
         }
 
@@ -1104,24 +1059,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 errorResult = "Error while checking permissions.";
                 return false;
             }
-        }
-
-        // Helper overloads to return a JsonResult and set a custom HTTP status code in a consistent way.
-        // Use the no-behavior overload for POST (will use DenyGet), and the overload with behavior for GET responses.
-        // GET usage (one-liner): return JsonWithStatus(new { success = false, id = datasetId, message = "..." }, HttpStatusCode.BadRequest, JsonRequestBehavior.AllowGet);
-        // POST usage (one-liner): return JsonWithStatus(new { success = false, id = datasetId, message = "..." }, HttpStatusCode.BadRequest);
-        private JsonResult JsonWithStatus(object data, HttpStatusCode statusCode, JsonRequestBehavior behavior)
-        {
-            Response.StatusCode = (int)statusCode;
-            Response.TrySkipIisCustomErrors = true; // ensure IIS does not override the response body
-            return Json(data, behavior);
-        }
-
-        private JsonResult JsonWithStatus(object data, HttpStatusCode statusCode)
-        {
-            Response.StatusCode = (int)statusCode;
-            Response.TrySkipIisCustomErrors = true; // ensure IIS does not override the response body
-            return Json(data, JsonRequestBehavior.DenyGet);
         }
 
     }
