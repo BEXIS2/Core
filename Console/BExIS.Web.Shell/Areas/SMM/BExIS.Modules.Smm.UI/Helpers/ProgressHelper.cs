@@ -138,7 +138,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
 
         public static void AddStep(long datasetId, long versionId, int id, int numRows, string inputFileName, string apiIdentifier)
         {
-            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
             matchingProgress.AddStep(id, numRows, inputFileName, apiIdentifier);
             SaveMatchingProgress(datasetId, versionId, matchingProgress);
@@ -146,7 +146,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
 
         public static void AddResultFile(long datasetId, long versionId, int stepId, string resultFileName)
         {
-            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
             var s = matchingProgress.GetStepById(stepId);
             if (s != null)
@@ -160,7 +160,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
 
         public static void RemoveLastStep(long datasetId, long versionId, int stepId)
         {
-            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
             if (matchingProgress == null || matchingProgress.Steps == null || matchingProgress.Steps.Count == 0)
             {
@@ -193,7 +193,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
 
         public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string apiIdentifier, DateTime timeStamp)
         {
-            var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
             var s = matchingProgress.GetStepById(stepId);
             if (s != null)
