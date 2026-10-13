@@ -1,9 +1,9 @@
 <script lang="ts">
     import Fa from 'svelte-fa';
 	import { faEye, faPlus } from '@fortawesome/free-solid-svg-icons';
-	import { type BasicDatasetInfo } from './data';
+	import { type SpeciesDatasetsInfo } from './data';
 
-	export let row: BasicDatasetInfo;
+	export let row: SpeciesDatasetsInfo;
 	export let dispatchFn;
 
 	const eventDispatchFn = (type: string) => {

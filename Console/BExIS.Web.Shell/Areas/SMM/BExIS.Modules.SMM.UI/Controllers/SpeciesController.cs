@@ -212,15 +212,13 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [HttpGet]
         public JsonResult GetMyDatasetsJson()
         {
-            var result = new List<object>();
+            var result = new List<SpeciesDatasetsInfo>();
             const string EntityName = "Dataset";
             const RightType RightTypeCondition = RightType.Write;
 
             var user = ResolveRouteUser(out string userError);
 
             string username = user.Name;
-            // TODO: - CHANGE - JUST FOR TESTING
-            if (string.IsNullOrWhiteSpace(username)) username = "erik";
 
             using (var datasetManager = new DatasetManager())
             using (var entityManager = new EntityManager())
@@ -229,11 +227,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 var entityPermissionManager = new EntityPermissionManager();
 
                 // Find entity (defensive)
-                var entity = entityManager.FindByName(EntityName);
-                if (entity == null)
-                {
-                    return JsonWithStatus(new { error = $"Entity '{EntityName}' not found." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-                }
+                var entity = entityManager.FindByName(EntityName) ?? throw new InvalidOperationException("EntityManager unable to find Dataset entity"); ;
 
                 // collect dataset ids the current user has the requested right for
                 List<long> datasetIds = entityPermissionManager.GetKeys(username, EntityName, typeof(Dataset), RightTypeCondition).Result ?? new List<long>();
@@ -268,16 +262,17 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         // build versions info list
                         var orderedVersions = versions.OrderBy(v => v.Timestamp).ToList();
 
-                        List<object> versionsInfo;
+                        List<SpeciesDatasetsVersionInfo> versionsInfo;
 
                         if (!hasSpeciesMatches)
-                        {
+                        {   
                             // If there are no species matches for this dataset at all, only include the latest version info
                             var v = orderedVersions.Last();
-                            versionsInfo = new List<object>
+                            versionsInfo = new List<SpeciesDatasetsVersionInfo>
                             {
-                                new
+                                new SpeciesDatasetsVersionInfo
                                 {
+                                    DatasetId = dsId,
                                     VersionId = v.Id,
                                     VersionNr = datasetManager.GetDatasetVersionNr(v),
                                     Timestamp = v.Timestamp,
@@ -291,7 +286,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         {
                             // Iterate from latest to oldest and apply header-mapping rules
                             var descVersions = orderedVersions.OrderByDescending(v => v.Timestamp).ToList();
-                            var filtered = new List<object>();
+                            var filtered = new List<SpeciesDatasetsVersionInfo>();
 
                             for (int i = 0; i < descVersions.Count; i++)
                             {
@@ -305,8 +300,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                     if (isLatest)
                                     {
                                         // keep latest but mark matching progress as false
-                                        filtered.Add(new
+                                        filtered.Add(new SpeciesDatasetsVersionInfo
                                         {
+                                            DatasetId = dsId,
                                             VersionId = v.Id,
                                             VersionNr = datasetManager.GetDatasetVersionNr(v),
                                             Timestamp = v.Timestamp,
@@ -324,8 +320,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                 else
                                 {
                                     // keep version and mark that header mappings exist
-                                    filtered.Add(new
+                                    filtered.Add(new SpeciesDatasetsVersionInfo
                                     {
+                                        DatasetId = dsId,
                                         VersionId = v.Id,
                                         VersionNr = datasetManager.GetDatasetVersionNr(v),
                                         Timestamp = v.Timestamp,
@@ -337,10 +334,10 @@ namespace BExIS.Modules.Smm.UI.Controllers
                             }
 
                             // filtered currently in descending order (latest first). Return ascending to keep previous ordering.
-                            versionsInfo = filtered.OrderBy(v => ((DateTime)((dynamic)v).Timestamp)).ToList<object>();
+                            versionsInfo = filtered.OrderBy(v => ((DateTime)((dynamic)v).Timestamp)).ToList<SpeciesDatasetsVersionInfo>();
                         }
 
-                        result.Add(new
+                        result.Add(new SpeciesDatasetsInfo
                         {
                             Id = representative.Dataset.Id,
                             Title = representative.Title ?? string.Empty,
