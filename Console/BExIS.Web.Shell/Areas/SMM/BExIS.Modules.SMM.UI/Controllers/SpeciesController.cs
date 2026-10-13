@@ -82,38 +82,32 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
             ResolveUserAndRights(datasetId);
             var matchingProgressLocal = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var stepLocal = matchingProgressLocal.GetStepById(stepId) ?? throw new InvalidOperationException($"Could not find step {stepId}");
+            var apiIdentifier = stepLocal.ApiIdentifier;
+            MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
 
             try
             {
-                var stepLocal = matchingProgressLocal.GetStepById(stepId);
-                var apiIdentifier = stepLocal.ApiIdentifier;
-
-                MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
                 Debug.WriteLine("Starting DownloadResultFile function with apiIdentifier: ", apiIdentifier);
                 var downloadedFilepath = await apiBase.DownloadResultFile(datasetId, versionId, stepId, matchingProgressLocal);
 
                 if (string.IsNullOrWhiteSpace(downloadedFilepath))
                 {
-                    return JsonWithStatus(new { success = false, id = datasetId, message = "Failed to download or extract matching result file." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
+                    throw new InvalidOperationException("Failed to download requested result file");
                 }
 
-                // TODO: this should never fail
                 // update matching progress entry
-                    if (stepLocal != null)
-                    {
-                        ProgressHelper.AddResultFile(datasetId, versionId, stepLocal.Id, Path.GetFileName(downloadedFilepath));
-                    }
+                if (stepLocal != null)
+                {
+                    ProgressHelper.AddResultFile(datasetId, versionId, stepLocal.Id, Path.GetFileName(downloadedFilepath));
+                }
 
                 // return filepath for client to use (or filename)
                 return Json(new { success = true, id = datasetId }, JsonRequestBehavior.AllowGet);
             }
-            catch (KeyNotFoundException)
-            {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Matching API not found for the given identifier." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
-            }
             catch (Exception ex)
             {
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Unexpected error while downloading matching result file: " + ex.Message }, HttpStatusCode.InternalServerError, JsonRequestBehavior.AllowGet);
+                throw new Exception(ex.Message);
             }
         }
 
@@ -129,17 +123,35 @@ namespace BExIS.Modules.Smm.UI.Controllers
             ResolveUserAndRights(datasetId);
 
             // check for matching directory
-            var directory = ProgressHelper.GetMatchingDir(datasetId, versionId);
-            bool directoryExists = !string.IsNullOrEmpty(directory);
+            var directory = ProgressHelper.GetMatchingDir(datasetId, versionId) ?? throw new InvalidOperationException($"The data you requested does not exist for datasetId {datasetId}, versionId {versionId}");
+            MatchingProgressModel matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var step = matchingProgress?.GetStepById(stepId) ?? throw new InvalidOperationException($"The step you requested does not exist for datasetId {datasetId}, versionId {versionId}, stepId {stepId}");
+            bool stepCompleted = step?.IsCompleted() ?? false;
 
+            // result file
+            var filename = ProgressHelper.GenMatchingFileName(true, datasetId, stepId);
+            string filepath = Path.Combine(directory, filename);
+            bool fileExists = System.IO.File.Exists(filepath);
+            if (fileExists)
+            {
+                return Json(new
+                {
+                    success = true,
+                    data = new MatchingFileStatus
+                    {
+                        FileExists = fileExists,
+                        MarkerExists = false,
+                        MarkerStale = false,
+                        MarkerStart = null,
+                        StepCompleted = stepCompleted,
+                        Step = step
+                    }
+                }, JsonRequestBehavior.AllowGet);
+            }
+
+            // file does not exist, check for marker file to see if download is in progress
             try
             {
-                // expected final filepath for matched csv
-                var filename = ProgressHelper.GenMatchingFileName(true, datasetId, stepId);
-                string filepath = directoryExists ? Path.Combine(directory, filename) : Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), ProgressHelper.MatchingFolderName, versionId.ToString(), filename);
-
-                bool fileExists = System.IO.File.Exists(filepath);
-
                 // marker file indicates active download
                 var markerPath = filepath + ".downloading";
                 bool markerExists = System.IO.File.Exists(markerPath);
@@ -175,39 +187,24 @@ namespace BExIS.Modules.Smm.UI.Controllers
                     catch { /* ignore parsing errors */ }
                 }
 
-                // matching progress and step info
-                bool matchingProgressExists = ProgressHelper.HasMatchingProgress(datasetId, versionId);
-                MatchingProgressModel matchingProgress = null;
-                if (matchingProgressExists)
-                {
-                    matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-                }
-
-                var step = matchingProgress?.GetStepById(stepId);
-                bool stepExists = step != null;
-
                 return Json(new
                 {
                     success = true,
-                    data = new
+                    data = new MatchingFileStatus
                     {
-                        DirectoryExists = directoryExists,
                         FileExists = fileExists,
                         MarkerExists = markerExists,
                         MarkerStale = markerStale,
                         MarkerStart = markerStart,
-                        MatchingProgressExists = matchingProgressExists,
-                        StepExists = stepExists,
-                        StepCompleted = step?.IsCompleted() ?? false,
-                        DownloadLinkPresent = !string.IsNullOrWhiteSpace(step?.DownloadLink),
-                        JobKeyPresent = !string.IsNullOrWhiteSpace(step?.JobKey)
+                        StepCompleted = stepCompleted,
+                        Step = step
                     }
                 }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("Error while checking matching file status: " + ex.Message);
-                return JsonWithStatus(new { success = false, id = datasetId, message = "Error while checking matching file status." }, HttpStatusCode.Conflict, JsonRequestBehavior.AllowGet);
+                Debug.WriteLine("Error while checking marker status: " + ex.Message);
+                throw new Exception(ex.Message);
             }
         }
 
@@ -983,7 +980,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 }
             }
         }
-
 
         // Returns the datastructure id for the given dataset id, or null if not found or on error
         private static long? GetDatastructureIdFromDatasetId(long datasetId)

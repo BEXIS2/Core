@@ -416,7 +416,7 @@
 		
 		if (!status.fileExists) {
 			// Result file does not exist
-			if (status.downloadLinkPresent && status.jobKeyPresent && !status.markerStale) {
+			if (status.step.downloadLink != "" && status.step.jobKey != "" && !status.markerStale) {
 				// file can in theory be downloaded or is still downloading
 				if (!status.markerExists) {
 					// request file download and poll for file

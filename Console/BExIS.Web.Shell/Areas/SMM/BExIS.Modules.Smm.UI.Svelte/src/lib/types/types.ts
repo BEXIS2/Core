@@ -46,8 +46,7 @@ export interface MatchingFileStatus {
     matchingProgressExists: boolean,
     stepExists: boolean,
     stepCompleted: boolean,
-    downloadLinkPresent: boolean,
-    jobKeyPresent: boolean,
+    step: StepEntry
 }
 
 export type SpeciesMatchingRow = {
