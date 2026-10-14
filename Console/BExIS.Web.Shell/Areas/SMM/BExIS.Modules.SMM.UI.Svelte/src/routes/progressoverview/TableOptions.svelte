@@ -11,6 +11,7 @@
 	let done: boolean = row.stepStatus.done;
 	let downloadLink: string = row.stepQuickActions.downloadLink;
 	let matched: boolean = row.stepStatus.resultFileName != "";
+  let matchPending: boolean = !matched && row.stepStatus.jobKey != "";
 
     async function copyJobKey() {
         try {
@@ -30,7 +31,7 @@
 <div class="flex gap-2 w-min">
 	<button
 		title={matched ? 'View result' : 'The file has not been matched yet.'}
-		disabled={!matched}
+		disabled={!matched && !matchPending}
 		class={`btn btn-sm btn-icon rounded-md variant-filled-secondary`}
 		on:click|preventDefault={() => eventDispatchFn('READ')}
 	>
@@ -40,7 +41,7 @@
 	{#if !matched && !done}
 		<button
 			title={'Delete step. Matching has failed against this api. You can safely delete this step or retry.'}
-			class={`btn btn-sm btn-icon rounded-md variant-filled-secondary`}
+			class={`btn btn-sm btn-icon rounded-md variant-filled-error`}
 			on:click|preventDefault={() => eventDispatchFn('DELETE')}
 		>
 			<Fa icon={faTrash} />

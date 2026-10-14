@@ -17,7 +17,8 @@ export interface StepStatus {
     inputFileName: string,
     resultFileName: string,
     apiIdentifier: string,
-    matchSource: string
+    matchSource: string,
+    jobKey: string,
 }
 
 export interface StepMetrics {

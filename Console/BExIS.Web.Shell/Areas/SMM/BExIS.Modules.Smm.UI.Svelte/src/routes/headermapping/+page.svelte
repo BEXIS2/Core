@@ -3,7 +3,6 @@
     import { loadDataStructure } from "./services";
     import type { HeaderMappings, MappingEntry } from "$lib/types/types";
     import type { DataStructureEditModel, MultiSelectSourceDetailed } from "./types";
-	import { onMount } from "svelte";
 	import { MultiSelect } from "@bexis2/bexis2-core-ui";
     import { submitHeaderMappings } from "./services";
     import { matchingSelection } from '../../lib/stores/selectionStore';
@@ -27,60 +26,55 @@
     $: headerMappingValid = false;
     $: handlingSubmit = false;
 
-    onMount(() => {
-        async function test() {
-            const response = await loadDataStructure($matchingSelection.datastructureId);
-            if (!response.success) {
-                console.log(response.error);
-                return;
-            }
-
-            var dataStructureHelper: DataStructureEditModel = response.data;
-            
-            // build headerMappings and pre-assign values if possible based on meanings
-            for (let i = 0; i < dataStructureHelper.variables.length; i++) {
-                // TODO: maybe refine this a little bit more
-                const hasScientificName: boolean = dataStructureHelper.variables[i].meanings.some(
-                    (m) => m.text === "scientificName"
-                );
-
-                const hasKingdom: boolean = dataStructureHelper.variables[i].meanings.some(
-                    (m) => m.text === "kingdom"
-                );
-
-                const hasTaxonRank: boolean = dataStructureHelper.variables[i].meanings.some(
-                    (m) => m.text === "taxonRank"
-                );
-
-                var preassignedMapping: string = "IGNORE";
-
-                if (hasScientificName) {
-                    preassignedMapping = "scientificName";
-                } else if (hasKingdom) {
-                    preassignedMapping = "kingdom";
-                } else if (hasTaxonRank) {
-                    preassignedMapping = "rank";
-                }
-
-                headerMappings.mappings.push({
-                    variableId: dataStructureHelper.variables[i].id,
-                    variableName: dataStructureHelper.variables[i].name,
-                    headerMapping: preassignedMapping
-                })
-                headerMappings.datastructureId = dataStructureHelper.id;
-
-                tidyMappingsAfterChange(preassignedMapping);
-            }
-
-            dataStructure = dataStructureHelper;
-            headerMappings.datasetId = $matchingSelection.datasetId;
-            headerMappings.datastructureId = $matchingSelection.datastructureId;
-
-            validateHeaderMappings();
+    async function load() {
+        const response = await loadDataStructure($matchingSelection.datastructureId);
+        if (!response.success) {
+            throw response.error;
         }
 
-        test();
-    });
+        var dataStructureHelper: DataStructureEditModel = response.data;
+        
+        // build headerMappings and pre-assign values if possible based on meanings
+        for (let i = 0; i < dataStructureHelper.variables.length; i++) {
+            // TODO: maybe refine this a little bit more
+            const hasScientificName: boolean = dataStructureHelper.variables[i].meanings.some(
+                (m) => m.text === "scientificName"
+            );
+
+            const hasKingdom: boolean = dataStructureHelper.variables[i].meanings.some(
+                (m) => m.text === "kingdom"
+            );
+
+            const hasTaxonRank: boolean = dataStructureHelper.variables[i].meanings.some(
+                (m) => m.text === "taxonRank"
+            );
+
+            var preassignedMapping: string = "IGNORE";
+
+            if (hasScientificName) {
+                preassignedMapping = "scientificName";
+            } else if (hasKingdom) {
+                preassignedMapping = "kingdom";
+            } else if (hasTaxonRank) {
+                preassignedMapping = "rank";
+            }
+
+            headerMappings.mappings.push({
+                variableId: dataStructureHelper.variables[i].id,
+                variableName: dataStructureHelper.variables[i].name,
+                headerMapping: preassignedMapping
+            })
+            headerMappings.datastructureId = dataStructureHelper.id;
+
+            tidyMappingsAfterChange(preassignedMapping);
+        }
+
+        dataStructure = dataStructureHelper;
+        headerMappings.datasetId = $matchingSelection.datasetId;
+        headerMappings.datastructureId = $matchingSelection.datastructureId;
+
+        validateHeaderMappings();
+    }
 
     // remove/add Mapping options based on the selected value
     function tidyMappingsAfterChange(value: string) {
@@ -128,9 +122,10 @@
     async function handleSubmit() {
         handlingSubmit = true;
         console.log(headerMappings);
+
         const response = await submitHeaderMappings(headerMappings, $matchingSelection.datasetId, $matchingSelection.versionId);
         if (!response.success) {
-            console.log(response);
+            console.error(response.error.message);
         } else {
             goto("/progressoverview");
         }
@@ -158,13 +153,16 @@
     This information is used to cut off unnecessary data and help matching APIs understand your data better. Your original data will <b>NOT</b> be changed at any step and will remain fully functional.
 </p>
 
-{#if dataStructure}
+
+{#await load()}
+    <Spinner textCss="text-surface-800" label="Loading datastructure and column mappings"/>
+{:then data}
     {#each dataStructure.variables as variable, i}
         <div class="grid grid-cols-5">
 			<div class="flex items-center justify-center col-span-1">{variable.name}</div>
 			<div class="flex items-center justify-center col-span-1">+</div>
 			<div class="col-span-3">
-				<MultiSelect 
+				<MultiSelect
 					id={`header_${variable.id}`}
 					title={``}
 					source={headerMappingOptions}
@@ -179,7 +177,9 @@
     <div class="flex items-center justify-center">
         <button class="btn variant-filled-secondary" disabled={(!headerMappingValid || handlingSubmit)} on:click|preventDefault={handleSubmit}>Submit</button>
     </div>
-{/if}
+{:catch error}
+    <p>We encountered an error while loading the datastructure for your selected dataset: {error.message}</p>
+{/await}
 
 <div class="h-80"></div>
 

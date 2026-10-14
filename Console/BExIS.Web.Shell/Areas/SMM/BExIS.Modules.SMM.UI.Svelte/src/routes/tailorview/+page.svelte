@@ -76,8 +76,12 @@
     }
 
     async function load() {
-        let responseData = await loadResult($matchingSelection.datasetId, $matchingSelection.versionId);
-        const filteredData = formatResponseData(responseData);
+        let response = await loadResult($matchingSelection.datasetId, $matchingSelection.versionId);
+        if (!response.success) {
+            throw response.error;
+        }
+
+        const filteredData = formatResponseData(response.data);
 
         initializeTableData(filteredData);
         refreshProgressBarVariables(filteredData);

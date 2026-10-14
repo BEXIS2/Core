@@ -12,7 +12,7 @@ export async function load(): Promise<ProgressOverview> {
 
     var response = await loadDatasetProgress(datasetId, versionId);
     if (!response.success) {
-        throw new Error(response.error);
+        throw response.error;
     } else {
         console.log(response.data);
         let stepEntries: StepEntry[] = response.data?.matchingProgress?.steps;
@@ -45,7 +45,8 @@ function transformStepEntries(entries: StepEntry[]): StepEntryRow[] {
             inputFileName,
             resultFileName,
             apiIdentifier,
-            matchSource
+            matchSource,
+            jobKey
         },
         stepMetrics: {
             numRows,

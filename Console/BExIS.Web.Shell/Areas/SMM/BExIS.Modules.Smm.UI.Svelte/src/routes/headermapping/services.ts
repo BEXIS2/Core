@@ -18,8 +18,8 @@ export const submitHeaderMappings = async (data: HeaderMappings, datasetId: numb
         const response = await Api.post('/smm/species/SubmitHeaderMappings', payload);
         return { success: true, data: response.data };
     } catch (error: any) {
-        console.error(error);
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }
 
@@ -33,7 +33,7 @@ export const loadDataStructure = async (datastructureId: number): Promise<Servic
         const response = await Api.get(`/rpm/DataStructure/get?id=${datastructureId}`);
         return { success: true, data: response.data };
     } catch (error: any) {
-        console.error(error);
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }

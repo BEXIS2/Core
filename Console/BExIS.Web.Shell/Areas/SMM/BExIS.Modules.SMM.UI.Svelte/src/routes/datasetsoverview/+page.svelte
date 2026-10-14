@@ -18,7 +18,13 @@
     let displayDatasetInfo: DisplayDatasetVersion[] = [];
 
     async function load() {
-        var responseData: SpeciesDatasetsInfo[] = await loadSpeciesDatasetsInfo();
+        const response = await loadSpeciesDatasetsInfo();
+        if (!response.success) {
+            throw response.error;
+        }
+
+        var responseData: SpeciesDatasetsInfo[] = response.data;
+
         console.log(responseData);
         var filteredData: SpeciesDatasetsInfo[] = responseData.filter(item => 
             item.isTabular === true && item.metadataComplete === true
@@ -134,6 +140,8 @@
         <div class="flex items-center justify-center">
             <Table config={tableConfig} on:action={tableActions}/>
         </div>
+    {:catch error}
+        <p>We encountered an error while loading the overview for your datasets: {error.message}</p>
     {/await}
 
     <div class="h-80"></div>

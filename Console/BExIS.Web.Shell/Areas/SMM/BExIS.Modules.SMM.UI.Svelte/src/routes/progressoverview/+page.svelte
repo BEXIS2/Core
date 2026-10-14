@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { ErrorMessage, notificationStore, notificationType, Page, pageContentLayoutType, positionType, Spinner, type TableConfig } from "@bexis2/bexis2-core-ui";
     import { matchingSelection } from '../../lib/stores/selectionStore';
-    import { loadDatasetProgress, tailorDataset, genNewMatchFile, matchNextFile, deleteStep } from "./services";
-    import type { ProgressOverview, StepEntryRow } from "./types";
-    import type { ExternalApiMetadata, IApiOptions, StepEntry } from "$lib/types/types";
+    import { tailorDataset, genNewMatchFile, matchNextFile, deleteStep } from "./services";
+    import type { StepEntryRow } from "./types";
+    import type { ExternalApiMetadata, IApiOptions } from "$lib/types/types";
 	import { goto } from "$app/navigation";
-    import { Alert } from "@bexis2/bexis2-core-ui";
     import { matchingJobStore } from "./data";
     import TableOptions from "./TableOptions.svelte";
     import { Table } from '@bexis2/bexis2-core-ui';
@@ -16,8 +15,6 @@
     import { load } from "./+page";
 
     let tailorLoading: boolean = false;
-    let tailorError: boolean = false;
-    let tailorErrorMessage: string = "";
     let externalApiMetadata: ExternalApiMetadata
     let selectedApiOptions: IApiOptions
 	const modalStore = getModalStore();
@@ -69,11 +66,15 @@
             case 'DELETE':
                 matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
                 const response = await deleteStep($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
-                reloadKey += 1;
-                notificationStore.showNotification({
-                    notificationType: notificationType.success,
-                    message: `Step ${$matchingSelection.stepId} deleted succesfully!`
-                })
+                if (!response.success) {
+                    
+                } else {
+                    reloadKey += 1;
+                    notificationStore.showNotification({
+                        notificationType: notificationType.success,
+                        message: `Step ${$matchingSelection.stepId} deleted succesfully!`
+                    });
+                }
 			default:
 				break;
 		}
@@ -87,23 +88,19 @@
         if (response.success) {
             console.log(response);
             goto("/tailorview");
-        } else {
-            console.log(response)
-            tailorErrorMessage = response.error;
-            tailorError = true;
         }
+
         tailorLoading = false;
     }
 
     async function requestFileAndMatching() {
-        // TODO: apiIdentifier handling
+        // TODO: - apiIdentifier handling
+        // TODO: - validation for api and options select -> disable request button if invalid
         const responseCreate = await genNewMatchFile($matchingSelection.datasetId, $matchingSelection.versionId, "CLB");
         if (!responseCreate.success) {
-           console.error("Error generating new Matching input file.");
-           console.log(responseCreate);
-           return;
+            return;
         }
-        console.log(responseCreate);
+
         var stepId: number = responseCreate.data.data.stepId;
 
         if (stepId == undefined || stepId == null || stepId < 0) {
@@ -115,15 +112,20 @@
         console.log("Selected Api Options: ");
         console.log(selectedApiOptions)
 
-        // const responseMatch = await matchNextFile($matchingSelection.datasetId, $matchingSelection.versionId, stepId, selectedApiOptions);
-        
-        // if (!responseMatch.success) {
-        //     console.error("Error generating new Matching input file.");
-        //     console.log(responseMatch);
-        //     return;
-        // }
-        // console.log(responseMatch);
-        // matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
+        const responseMatch = await matchNextFile($matchingSelection.datasetId, $matchingSelection.versionId, stepId, selectedApiOptions);
+        console.log(responseMatch);
+
+        if (!responseMatch.success) {
+            console.error("Error matching next file");
+            reloadKey += 1;
+            return;
+        }
+
+        matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
+
+        // TODO: - enable EITHER reload or redirect
+        // goto("/matchingresult");
+        // reloadKey += 1;
     }
 
 </script>
@@ -141,12 +143,6 @@
 	</div>
 
     <h2 class="h2">Progress Overview</h2>
-
-    {#if tailorError}
-        <Alert cssClass="variant-filled-error">
-            {tailorErrorMessage}
-        </Alert>
-    {/if}
 
     {#await promise}
         <Spinner />
@@ -187,9 +183,7 @@
             {/if}
         {/if}
     {:catch error}
-        <Alert cssClass="variant-filled-error">
-            {error.message}
-        </Alert>
+        <p>We had an unexpected error while loading the progress for your datasets matching jobs: {error.message}</p>
     {/await}
 
     

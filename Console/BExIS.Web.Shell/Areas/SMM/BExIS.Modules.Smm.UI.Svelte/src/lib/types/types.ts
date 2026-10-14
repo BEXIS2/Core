@@ -35,16 +35,13 @@ export interface MatchingProgress {
 // success false indicates that either the response failed or the whole request failed
 export type ServiceResult<T> = 
     | { success: true, data: T }
-    | { success: false, error: string };
+    | { success: false, error: Error };
 
 export interface MatchingFileStatus {
-    directoryExists: boolean,
     fileExists: boolean,
     markerExists: boolean,
     markerStale: boolean,
     markerStart: string,
-    matchingProgressExists: boolean,
-    stepExists: boolean,
     stepCompleted: boolean,
     step: StepEntry
 }

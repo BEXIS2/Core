@@ -25,9 +25,8 @@
 
         const response = await submitTailorEdits($matchingSelection.datasetId, $matchingSelection.versionId, payload);
 
-		if (!response.success) {
-            // TODO: - handling
-        } else {
+        // in case of failure, just let the error notification show
+		if (response.success) {
 			goto('/progressoverview');
         }
 

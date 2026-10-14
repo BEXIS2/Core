@@ -13,6 +13,7 @@ import Fa from 'svelte-fa';
     export let column;
 
     let matched: boolean = row.original.stepStatus.resultFileName != "";
+    let matchPending: boolean = row.original.stepStatus.resultFileName == "" && row.original.stepStatus.jobKey != "";
     let done: boolean = row.original.stepStatus.done;
     let api: string = row.original.stepStatus.apiIdentifier;
     let matchSource: string = row.original.stepStatus.matchSource != "" ? row.original.stepStatus.matchSource : "NA";
@@ -36,10 +37,17 @@ import Fa from 'svelte-fa';
             <span>Matched</span>
           </span>
         {:else}
-          <span class="inline-flex items-center gap-1 text-slate-500 font-medium" title="No result file generated">
-            <Fa icon={faFile} size="0.9x" />
-            <span>No match</span>
-          </span>
+          {#if matchPending}
+            <span class="inline-flex items-center gap-1 text-slate-500 font-medium" title="No result file generated">
+              <Fa icon={faFile} size="0.9x" />
+              <span>Match pending</span>
+            </span>
+          {:else}
+            <span class="inline-flex items-center gap-1 text-slate-500 font-medium" title="No result file generated">
+              <Fa icon={faFile} size="0.9x" />
+              <span>No match</span>
+            </span>
+          {/if}
         {/if}
 
         <span class="text-slate-700">|</span>
