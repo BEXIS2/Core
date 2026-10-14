@@ -51,11 +51,16 @@ namespace BExIS.Modules.Smm.UI.Models
     {
         private static readonly HashSet<string> ValidOptions = new HashSet<string>
         {
+            "IGNORE",
             "scientificName",
             "authorship",
             "rank",
             "kingdom",
-            "IGNORE"
+            "phylum",
+            "class",
+            "order",
+            "family",
+            "genus",
         };
 
         public static bool IsValid(string value)
