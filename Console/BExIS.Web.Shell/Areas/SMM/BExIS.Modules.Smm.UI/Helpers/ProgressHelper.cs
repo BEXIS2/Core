@@ -191,7 +191,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
             SaveMatchingProgress(datasetId, versionId, matchingProgress);
         }
 
-        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string apiIdentifier, DateTime timeStamp)
+        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string matchSourceVersion, string apiIdentifier, DateTime timeStamp)
         {
             var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
@@ -201,6 +201,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                 if (!string.IsNullOrEmpty(downloadLink)) s.DownloadLink = downloadLink;
                 if (!string.IsNullOrEmpty(jobKey)) s.JobKey = jobKey;
                 if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
+                if (!string.IsNullOrEmpty(matchSourceVersion)) s.MatchSourceVersion = matchSourceVersion;
                 s.ApiIdentifier = apiIdentifier;
                 s.TimeStamp = timeStamp;
                 matchingProgress.UpdateStep(s);

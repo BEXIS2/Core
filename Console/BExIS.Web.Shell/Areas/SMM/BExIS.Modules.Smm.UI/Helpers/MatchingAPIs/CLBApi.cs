@@ -274,6 +274,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                 result.TaxonFamily = entry.Family;
                                 result.TaxonGenus = entry.Genus;
                                 result.MatchSource = step.MatchSource;
+                                result.MatchSourceVersion = step.MatchSourceVersion;
                                 result.TimestampMatch = step.TimeStamp;
                             }
                         }
@@ -388,9 +389,10 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                 {
                                     var download = resultToken["download"]?.ToString();
                                     var key = resultToken["key"]?.ToString();
-                                    var matchSource = resultToken["dataset"]?["sourceKey"]?.ToString();
+                                    var matchSource = resultToken["dataset"]?["title"]?.ToString();
+                                    var matchSourceVersion = resultToken["dataset"]?["version"]?.ToString();
 
-                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, this.Identifier, DateTime.UtcNow);
+                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, matchSourceVersion, this.Identifier, DateTime.UtcNow);
                                 }
                             }
                         }

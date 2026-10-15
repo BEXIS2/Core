@@ -44,6 +44,7 @@ namespace BExIS.Modules.Smm.UI.Models
                 DownloadLink = string.Empty,
                 JobKey = string.Empty,
                 MatchSource = string.Empty,
+                MatchSourceVersion = string.Empty,
                 TimeStamp = DateTime.MinValue,
             };
 
@@ -101,6 +102,7 @@ namespace BExIS.Modules.Smm.UI.Models
             existing.ApiIdentifier = updatedStep.ApiIdentifier;
             existing.DownloadLink = updatedStep.DownloadLink;
             existing.MatchSource = updatedStep.MatchSource;
+            existing.MatchSourceVersion = updatedStep.MatchSourceVersion;
             existing.JobKey = updatedStep.JobKey;
 
             return true;
@@ -130,8 +132,11 @@ namespace BExIS.Modules.Smm.UI.Models
         // download link for the result file
         public string DownloadLink { get; set; }
 
-        // source of the matching results (e.g. string of dataset sourceKey in CheckListBank)
+        // title of the match source, most likely an external dataset (only for display purposes)
         public string MatchSource { get; set; }
+
+        // title of the version of the match source (only for display purposes)
+        public string MatchSourceVersion { get; set; }
 
         // timestamp when the match request is sent
         public DateTime TimeStamp { get; set; }
