@@ -22,6 +22,8 @@
     let confirmedCount: number = 0;
     let percentage: number = totalCount > 0 ? (confirmedCount / totalCount) * 100 : 0;
 
+    let processingDataCleaning: boolean = false;
+
     let tableInDOM: boolean = true;
 
     // if only showing edits at the momen
@@ -226,6 +228,7 @@
     }
 
     async function toggleDataCleaning() {
+        processingDataCleaning = true;
         const db = getDB();
         let records = await db.getAll();
 
@@ -244,6 +247,7 @@
         } else {
             refreshTrigger.update((n) => n + 1);
         }
+        processingDataCleaning = false;
     }
 
     /**
@@ -565,21 +569,39 @@
     {:then data} 
         <h2 class="h2">Data cleaning config</h2>
         <button class="btn variant-filled-error"
+            disabled={processingDataCleaning}
             on:click|preventDefault={() => setAllToggles(false)}
         >
             Toggle all off
         </button>
         
         <button class="btn variant-filled-success"
+            disabled={processingDataCleaning}
             on:click|preventDefault={() => setAllToggles(true)}
         >
             Toggle all on
         </button>
         <div class="grid grid-cols-3 gap-x-14 gap-y-1">
             {#each Object.entries(cleanConfig) as [key, conf]}
-            <div>
-                <span class="flex items-center gap-x-2"><SlideToggle name={"label"} bind:checked={conf.apply} on:change={toggleDataCleaning}></SlideToggle> {key}</span>
-            </div>
+            <!-- svelte-ignore a11y-no-static-element-interactions -->
+            <button 
+            class="btn variant-ghost-primary flex items-center justify-between p-3 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none"
+            title={conf.description}
+            disabled={processingDataCleaning}
+            on:click={() => {
+                conf.apply = !conf.apply;
+                toggleDataCleaning();
+            }}
+            >
+                <span class="flex items-center gap-x-2">
+                    <!-- svelte-ignore a11y-click-events-have-key-events -->
+                    <!-- svelte-ignore a11y-no-static-element-interactions -->
+                    <div class="flex items-center" on:click|stopPropagation>
+                        <SlideToggle name={conf.label} disabled={processingDataCleaning} bind:checked={conf.apply} on:change={toggleDataCleaning}></SlideToggle>
+                    </div>
+                    {conf.label}
+                    </span>
+            </button>
             {/each}
         </div>
 
@@ -629,7 +651,7 @@
     </div>
 
     <div class="flex justify-center items-center">
-        <button class="btn variant-filled-secondary" on:click|preventDefault={prepareForSubmit}>SUBMIT</button>
+        <button class="btn variant-filled-secondary" disabled={processingDataCleaning} on:click|preventDefault={prepareForSubmit}>SUBMIT</button>
     </div>
 
     <div class="h-80"></div>

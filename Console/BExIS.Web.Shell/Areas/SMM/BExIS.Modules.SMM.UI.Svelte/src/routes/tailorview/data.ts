@@ -15,27 +15,33 @@ export let tailorOnlyEditsStore = writable<SpeciesMatchingRow[]>(rows);
 export const cleanConfig = {
     sanitize_whitespaces: {
         apply: true,
-        description: "Replace non-breaking spaces, zero-width spaces, tabs, and unusual Unicode spaces. Collapse multiple consecutive spaces into a single space."
+        description: "Replace non-breaking spaces, zero-width spaces, tabs, and unusual Unicode spaces. Collapse multiple consecutive spaces into a single space.",
+        label: "Sanitize whitespaces"
     },
     normalize_chars_and_dashes: {
         apply: true,
-        description: "Normalize en-dashes, em-dashes, and non-breaking hyphens to standard ASCII hyphens. Standardize quotes and apostrophes if present."
+        description: "Normalize en-dashes, em-dashes, and non-breaking hyphens to standard ASCII hyphens. Standardize quotes and apostrophes if present.",
+        label: "Normalize chars and dashes"
     },
     standardize_hybrids: {
         apply: true,
-        description: "Infix hybrid: Genus x species or Genus X species or Genus ✕ species -> Genus × species. Prefix hybrid: x Genus species at start of string -> × Genus species."
+        description: "Infix hybrid: Genus x species or Genus X species or Genus ✕ species -> Genus × species. Prefix hybrid: x Genus species at start of string -> × Genus species.",
+        label: "Standardize hybrids"
     },
     standardize_infraspecifics: {
         apply: true,
-        description: "Matches exact rank keywords bounded by word boundaries to avoid mangling author initials."
+        description: "Matches exact rank keywords bounded by word boundaries to avoid mangling author initials.",
+        label: "Standardize infraspecifics"
     },
     capitalize_genus: {
         apply: true,
-        description: "Capitalize the first letter of the Genus (or the word right after a leading hybrid '×')."
+        description: "Capitalize the first letter of the Genus (or the word right after a leading hybrid '×').",
+        label: "Capitalize genus"
     },
     trim: {
         apply: true,
-        description: "Trim double spaces into one."
+        description: "Trim double spaces into one.",
+        label: "Trim"
     }
 }
 
