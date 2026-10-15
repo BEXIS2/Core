@@ -14,6 +14,8 @@
 	import EditSubmitModal from "./EditSubmitModal.svelte";
     import { faPen, faMousePointer } from "@fortawesome/free-solid-svg-icons";
     import Fa from 'svelte-fa';
+	import { goto } from "$app/navigation";
+	import ContinueWithoutSavingModal from "./ContinueWithoutSavingModal.svelte";
 
 	const modalStore = getModalStore();
 
@@ -295,6 +297,20 @@
         });
     }
 
+    async function withoutSaving() {
+        const db = getDB();
+        const records = await db.getAll();
+        rowChangesToSubmit = getChangedTailorRows(records);
+        modalStore.trigger({
+            type: 'component',
+            title: `Continue without saving`,
+            component: {
+                ref: ContinueWithoutSavingModal,
+                props: { changedRows: rowChangesToSubmit }
+            }
+        });
+    }
+
 	// get the row with a certain ID from the indexedDB store and update this row
 	async function updateRowInIndexedDB(row: SpeciesMatchingRow) {
 		const db = getDB();
@@ -558,10 +574,10 @@
         Hover the Data cleaning options and Global actions <Fa class="px-2" icon={faMousePointer} />, to get an explanation for what they are doing.
     </div>
     <div class="flex">
-        Click the pencil icon <Fa class="px-2" icon={faPen} /> to edit individual names (if empty, the cleaned name property is used for matching or if empty as well, the original name).
+        Click the pencil icon <Fa class="px-2" icon={faPen} /> to edit individual names. Matching uses your manual edit if available, falling back to the cleaned name (if saved), then the original name.
     </div>
     <div>
-        When you're done here, be sure to SUBMIT the changes for them to take effect!
+        When you're done here, be sure to <b>save the changes</b> for them to take effect!
     </div>
 
     {#await load()}
@@ -650,8 +666,9 @@
 
     </div>
 
-    <div class="flex justify-center items-center">
-        <button class="btn variant-filled-secondary" disabled={processingDataCleaning} on:click|preventDefault={prepareForSubmit}>SUBMIT</button>
+    <div class="flex justify-center items-center gap-x-2">
+        <button class="btn variant-filled-success" title="Saves changes from your edits and data cleaning. The changed scientific names will be used for matching." disabled={processingDataCleaning} on:click|preventDefault={prepareForSubmit}>Save changes</button>
+        <button class="btn variant-filled-secondary" title="Redirects you to the overview for this dataset without saving changes." disabled={processingDataCleaning} on:click|preventDefault={withoutSaving}>Continue without saving</button>
     </div>
 
     <div class="h-80"></div>

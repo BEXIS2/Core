@@ -735,7 +735,7 @@
 		<button class="btn variant-filled-primary cursor-default p-2 py-1 text-sm"><b>Dataset ID {$matchingSelection.datasetId}</b></button>
 		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>Verion Nr {$matchingSelection.versionNr}</b></button>
 		<button class="btn variant-filled-primary cursor-default p-2 py-1 text-sm"><b>Version ID {$matchingSelection.versionId}</b></button>
-		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>StepID {$matchingSelection.stepId}</b></button>
+		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>Step ID {$matchingSelection.stepId}</b></button>
 	</div>
 
 	{#if statusLoaded && resultFileExists}
@@ -745,6 +745,7 @@
 			<h2 class="h2">Global Actions</h2>
 			{#each Object.entries(uniqueMatchTypes) as [id, value] }
 				<button class="btn variant-filled-primary mr-2"
+					title="Accepts all matches with match type '{value}'."
             		on:click|preventDefault={() => acceptAllOfMatchType(value)}
 				>
 					Accept all {value}
@@ -793,7 +794,7 @@
 				</div>
 			</div>
 
-			<div class="text-5xl">
+			<div class="text-3xl">
 				Work in progress
 			</div>
 			<h4 class="h4 !mt-0">(Acceptable results from this matching step)</h4>
@@ -802,17 +803,17 @@
 			</div>
 		
 			<div class="h-10"></div>
-			<div class="text-5xl">
+			<div class="text-3xl">
 				Accepted
 			</div>
-			<h4 class="h4 !mt-0">(Will be stored on Submit)</h4>
+			<h4 class="h4 !mt-0">(Will be persistently matched once you hit Save)</h4>
 			<div class="flex items-center justify-center">
 				<Table config={acceptTableConfig} on:action={acceptedTableActions}/>
 			</div>
 
 			<div class="h-10"></div>
 			
-			<div class="text-5xl">
+			<div class="text-3xl">
 				<button
 				type="button"
 				class="unstyled flex items-center gap-2 text-left"
@@ -837,7 +838,7 @@
 			</div>
 			<div class="h-10"></div>
 
-			<div class="text-5xl">
+			<div class="text-3xl">
 				<button
 				type="button"
 				class="unstyled flex items-center gap-2 text-left"
@@ -869,7 +870,7 @@
 				{/if}
 			</div>
 			<div class="flex items-center justify-center">
-				<button class="btn variant-filled-secondary" disabled={submittingEntries} on:click|preventDefault={openSubmitAcceptedModal}>Submit</button>
+				<button class="btn variant-filled-success" title="Saves all your accepted results." disabled={submittingEntries} on:click|preventDefault={openSubmitAcceptedModal}>Save Accepted</button>
 				<Modal />
 			</div>
 		{:catch error}

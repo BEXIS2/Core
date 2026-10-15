@@ -81,16 +81,14 @@
 	};
 
     async function handleTailor() {
-        // TODO: redirecting variable, to hide original page when finishing tailor
         tailorLoading = true;
         const response = await tailorDataset($matchingSelection.datasetId, $matchingSelection.versionId);
 
-        if (response.success) {
-            console.log(response);
+        if (!response.success) {
+            tailorLoading = false;
+        } else {
             goto("/tailorview");
         }
-
-        tailorLoading = false;
     }
 
     async function requestFileAndMatching() {
@@ -150,23 +148,23 @@
         {#if !data.hasHeaderMappings}
             <p>This dataset does not seem to be initialized. Please go back to the Datasets Overview and start from scratch.</p>
         {:else}
-            <p>The dataset has {data.headerMappings.mappings.length} mapped columns.</p>
-
             {#if !data.isTailored}
                 {#if tailorLoading}
-                    <Spinner />
+                    <Spinner textCss="text-surface-800" label="Waiting for tailoring to finish"/>
                 {/if}
+                <p>In this stage we go through your datasets latest version, and <b>copy</b> (tailor) <b>every unique scientific name</b> into a separate database table which will be used for <b>matching</b> and later linking back to your original dataset.
+                    After that you will be redirected to a new page which shows these unique rows. There you can apply additional edits or datacleaning on the copied data. Your original data will <b>NOT</b> be changed at any stage and will remain fully functional. Click the button to start the process.</p>
                 <div class="flex items-center justify-center">
-                    <button class="btn variant-filled-secondary" on:click|preventDefault={handleTailor}>Tailor Dataset</button>
+                    <button class="btn variant-filled-primary" on:click|preventDefault={handleTailor}>Tailor Dataset</button>
                 </div>
             {:else}
                 {#if !data.hasMatchingProgress}
                     <p>No matching progress data available. Something went wrong.</p>
                 {:else}
                     {#if data.matchingProgress.steps.length == 0}
-                        <p>For this dataset, no matching request have been done to external APIs. Feel free to check/edit the current state or begin matching.</p>
+                        <p>For this dataset, no matching request have been done to external APIs. Feel free to check or edit the current matching data or begin matching.</p>
                         <div class="flex items-center justify-center gap-x-2">
-                            <button class="btn variant-filled-secondary" on:click|preventDefault={() => goto("/tailorview")}>View State</button>
+                            <button class="btn variant-filled-primary" title="Redirects you to a new page where you see all unique scientific names of your dataset (including matching results) and are able to apply changes." on:click|preventDefault={() => goto("/tailorview")}>View matching data</button>
                             <button class="btn variant-filled-secondary" on:click|preventDefault={requestFileAndMatching}>Request matching</button>
                         </div>
                     {:else}

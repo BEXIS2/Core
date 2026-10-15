@@ -180,12 +180,12 @@
 <h2 class="h2">Select header mapping</h2>
 
 <p>
-    The <b>original column headers</b> are shown on the <b>left</b>. <b>Selectable mappings</b> are shown on the <b>right</b>. Some mappings might already be pre-assigned based on your datasets metadata. Please try to select as many matching mappings as possible, but at the very least select a scientificName mapping.
-    For columns that have no clear associated mapping, just select IGNORE. If there are no conflicts, you should be able to submit the mappings with the button below.
+    Please try to select as many mappings as possible. Some mappings might already be pre-assigned based on your datasets metadata.
+    For columns that have no clear associated mapping, just select 'IGNORE'. If there are no conflicts please <b>save</b> the mappings with the button below.
 </p>
 
 <p>
-    This information is used to cut off unnecessary data and help matching APIs understand your data better. Your original data will <b>NOT</b> be changed at any step and will remain fully functional.
+    This information is used to cut off unnecessary data and help matching APIs understand your data better. Your original data will <b>NOT</b> be changed at any stage and will remain fully functional.
 </p>
 
 
@@ -240,11 +240,11 @@
 
     <div class="flex items-center justify-center">
         <Modal />
-        <button class="btn variant-filled-secondary" disabled={(!headerMappingValid || handlingSubmit)} on:click|preventDefault={prepareForSubmit}>Submit</button>
+        <button class="btn variant-filled-success" disabled={(!headerMappingValid || handlingSubmit)} on:click|preventDefault={prepareForSubmit}>Save</button>
     </div>
 
     {#if handlingSubmit}
-        <Spinner textCss="text-surface-800" label="Submitting your selected mappings"/>
+        <Spinner textCss="text-surface-800" label="Saving your selected mappings"/>
     {/if}
 {:catch error}
     <p>We encountered an error while loading the datastructure for your selected dataset: {error.message}</p>
