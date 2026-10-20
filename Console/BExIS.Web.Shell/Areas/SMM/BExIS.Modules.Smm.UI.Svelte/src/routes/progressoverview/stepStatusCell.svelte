@@ -17,6 +17,7 @@ import Fa from 'svelte-fa';
     let done: boolean = row.original.stepStatus.done;
     let api: string = row.original.stepStatus.apiIdentifier;
     let matchSource: string = row.original.stepStatus.matchSource != "" ? row.original.stepStatus.matchSource : "NA";
+    let matchFailed: boolean = row.original.stepStatus.jobStatus == "Failed";
 </script>
 
 
@@ -37,7 +38,12 @@ import Fa from 'svelte-fa';
             <span>Matched</span>
           </span>
         {:else}
-          {#if matchPending}
+          {#if matchFailed}
+            <span class="inline-flex items-center gap-1 text-error-500 font-medium" title="No result file generated">
+              <Fa icon={faFile} size="0.9x" />
+              <span>Match failed</span>
+            </span>
+          {:else if matchPending}
             <span class="inline-flex items-center gap-1 text-slate-500 font-medium" title="No result file generated">
               <Fa icon={faFile} size="0.9x" />
               <span>Match pending</span>

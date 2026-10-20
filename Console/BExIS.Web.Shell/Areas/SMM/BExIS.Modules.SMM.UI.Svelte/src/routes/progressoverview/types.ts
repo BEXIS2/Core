@@ -19,6 +19,7 @@ export interface StepStatus {
     apiIdentifier: string,
     matchSource: string,
     jobKey: string,
+    jobStatus: string,
 }
 
 export interface StepMetrics {

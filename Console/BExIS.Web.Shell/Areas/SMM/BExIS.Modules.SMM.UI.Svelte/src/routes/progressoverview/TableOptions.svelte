@@ -12,6 +12,7 @@
 	let downloadLink: string = row.stepQuickActions.downloadLink;
 	let matched: boolean = row.stepStatus.resultFileName != "";
   let matchPending: boolean = !matched && row.stepStatus.jobKey != "";
+  let matchFailed: boolean = row.stepStatus.jobStatus == "Failed";
 
     async function copyJobKey() {
         try {
@@ -30,8 +31,8 @@
 
 <div class="flex gap-2 w-min">
 	<button
-		title={matched ? 'View result' : 'The file has not been matched yet.'}
-		disabled={!matched && !matchPending}
+		title={matched ? 'View result' : 'The file has not been matched yet or matching failed.'}
+		disabled={(!matched && !matchPending) || matchFailed}
 		class={`btn btn-sm btn-icon rounded-md variant-filled-secondary`}
 		on:click|preventDefault={() => eventDispatchFn('READ')}
 	>
@@ -57,7 +58,7 @@
       <Fa icon={copied ? faCheck : faCopy} size="0.85x" class={copied ? 'text-emerald-400' : ''} />
     </button>
 
-	{#if downloadLink != ""}
+	{#if downloadLink != "" && !matchFailed}
       <a
         href={downloadLink}
         download
