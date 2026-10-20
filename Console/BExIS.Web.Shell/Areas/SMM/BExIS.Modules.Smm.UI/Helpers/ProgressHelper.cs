@@ -220,8 +220,20 @@ namespace BExIS.Modules.Smm.UI.Helpers
             {
                 s.JobStatus = jobStatus.ToString();
                 matchingProgress.UpdateStep(s);
+                SaveMatchingProgress(datasetId, versionId, matchingProgress);
             }
-            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void MarkStepFinished(long datasetId, long versionId, int stepId)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.FinishedReview = true;
+                matchingProgress.UpdateStep(s);
+                SaveMatchingProgress(datasetId, versionId, matchingProgress);
+            }
         }
 
         public static void SaveMatchingProgress(long datasetId, long versionId, MatchingProgressModel model)

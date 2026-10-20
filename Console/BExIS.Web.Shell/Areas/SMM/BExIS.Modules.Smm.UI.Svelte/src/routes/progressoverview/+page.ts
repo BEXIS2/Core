@@ -38,7 +38,8 @@ function transformStepEntries(entries: StepEntry[]): StepEntryRow[] {
         timeStamp, 
         downloadLink, 
         jobKey,
-        jobStatus
+        jobStatus,
+        finishedReview,
     }) => ({
         stepStatus: {
             id,
@@ -48,7 +49,8 @@ function transformStepEntries(entries: StepEntry[]): StepEntryRow[] {
             apiIdentifier,
             matchSource,
             jobKey,
-            jobStatus
+            jobStatus,
+            finishedReview
         },
         stepMetrics: {
             numRows,

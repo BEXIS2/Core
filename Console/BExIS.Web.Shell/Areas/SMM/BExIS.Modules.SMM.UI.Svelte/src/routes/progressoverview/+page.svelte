@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { ErrorMessage, notificationStore, notificationType, Page, pageContentLayoutType, positionType, Spinner, type TableConfig } from "@bexis2/bexis2-core-ui";
     import { matchingSelection } from '../../lib/stores/selectionStore';
-    import { tailorDataset, genNewMatchFile, matchNextFile, deleteStep } from "./services";
-    import type { StepEntryRow } from "./types";
-    import type { ExternalApiMetadata, IApiOptions } from "$lib/types/types";
+    import { tailorDataset, genNewMatchFile, matchNextFile, deleteStep, markStepFinished } from "./services";
+    import type { ProgressOverview, StepEntryRow } from "./types";
+    import type { ExternalApiMetadata, IApiOptions, ServiceResult } from "$lib/types/types";
 	import { goto } from "$app/navigation";
     import { matchingJobStore } from "./data";
     import TableOptions from "./TableOptions.svelte";
@@ -17,9 +17,11 @@
     let tailorLoading: boolean = false;
     let externalApiMetadata: ExternalApiMetadata
     let selectedApiOptions: IApiOptions
+    $: selectedApiOptions: console.log(selectedApiOptions);
 	const modalStore = getModalStore();
     
     let reloadKey: number = 0;
+    let promise: Promise<ProgressOverview>;
     $: promise = reloadKey ? load() : load();
 
     const tableConfig: TableConfig<StepEntryRow> = {						
@@ -58,6 +60,7 @@
 
 	const tableActions = async (action: CustomEvent<{ row: StepEntryRow; type: string }>) => {
 		const { type, row } = action.detail;
+        let response: ServiceResult<any> | undefined = undefined;
 		switch (type) {
 			case 'READ':
                 matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
@@ -65,7 +68,7 @@
 				break;
             case 'DELETE':
                 matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
-                const response = await deleteStep($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+                response = await deleteStep($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
                 if (!response.success) {
                     
                 } else {
@@ -74,6 +77,14 @@
                         notificationType: notificationType.success,
                         message: `Step ${$matchingSelection.stepId} deleted succesfully!`
                     });
+                }
+            case 'FINISH':
+                matchingSelection.update(s => ({ ...s, stepId: row.stepStatus.id }));
+                response = await markStepFinished($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+                if (!response.success) {
+
+                } else {
+                    reloadKey += 1;
                 }
 			default:
 				break;
@@ -161,22 +172,32 @@
                 {#if !data.hasMatchingProgress}
                     <p>No matching progress data available. Something went wrong.</p>
                 {:else}
-                    {#if data.matchingProgress.steps.length == 0}
-                        <p>For this dataset, no matching request have been done to external APIs. Feel free to check or edit the current matching data or begin matching.</p>
-                        <div class="flex items-center justify-center gap-x-2">
-                            <button class="btn variant-filled-primary" title="Redirects you to a new page where you see all unique scientific names of your dataset (including matching results) and are able to apply changes." on:click|preventDefault={() => goto("/tailorview")}>View matching data</button>
-                            <button class="btn variant-filled-secondary" on:click|preventDefault={requestFileAndMatching}>Request matching</button>
-                        </div>
-                    {:else}
+                    {#if data.matchingProgress.steps.length > 0}
                         <h3 class="h3">Your matching jobs</h3>
 
                         <div class="flex items-center justify-center">
                             <Table config={tableConfig} on:action={tableActions}/>
                             <Modal />
                         </div>
+                    {:else}
+                        <p>For this dataset, no matching request have been done to external APIs. Feel free to check or edit the current matching data or begin matching.</p>
                     {/if}
 
-                    <ApiMatchingSelector externalApiMetadata={data.externalApiMetadata} bind:selectedOptions={selectedApiOptions}></ApiMatchingSelector>
+                    <div class="flex items-center justify-center pt-2">
+                        <button class="btn variant-filled-primary" title="Redirects you to a new page where you see all unique scientific names of your dataset (including matching results) and are able to apply changes." on:click|preventDefault={() => goto("/tailorview")}>View matching data</button>
+                    </div>
+
+                    {#if !data.matchingProgress.steps || data.matchingProgress.steps.length === 0 || data.matchingProgress.steps[data.matchingProgress.steps.length - 1]?.finishedReview === true}
+                        <div class="text-3xl pt-2">
+                            Request matching
+                        </div>
+
+                        <div class="flex items-center justify-center">
+                            <button class="btn variant-filled-secondary" title="Select the API and options you want to use for matching!" disabled={selectedApiOptions == undefined} on:click|preventDefault={requestFileAndMatching}>Request matching</button>
+                        </div>
+
+                        <ApiMatchingSelector externalApiMetadata={data.externalApiMetadata} bind:selectedOptions={selectedApiOptions}></ApiMatchingSelector>
+                    {/if}
                 {/if}
             {/if}
         {/if}

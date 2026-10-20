@@ -20,6 +20,7 @@ export interface StepStatus {
     matchSource: string,
     jobKey: string,
     jobStatus: string,
+    finishedReview: boolean,
 }
 
 export interface StepMetrics {

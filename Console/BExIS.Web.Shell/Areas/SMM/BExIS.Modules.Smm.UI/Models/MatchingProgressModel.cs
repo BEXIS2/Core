@@ -50,6 +50,7 @@ namespace BExIS.Modules.Smm.UI.Models
                 MatchSource = string.Empty,
                 MatchSourceVersion = string.Empty,
                 TimeStamp = DateTime.MinValue,
+                FinishedReview = false,
             };
 
             Steps.Add(entry);
@@ -150,6 +151,8 @@ namespace BExIS.Modules.Smm.UI.Models
 
         // job key for tracking the matching job (if asynchronous)
         public string JobKey { get; set; }
+
+        public bool FinishedReview { get; set; }
 
         // raw JSON payload for the API options. We persist this to the progress file.
         [JsonProperty("apiOptions")]

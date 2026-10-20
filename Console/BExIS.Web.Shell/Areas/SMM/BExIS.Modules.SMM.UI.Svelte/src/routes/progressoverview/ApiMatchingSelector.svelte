@@ -18,7 +18,7 @@
         parameter2: ''
     });
     
-    export let selectedOptions: IApiOptions = createDefaultClb();
+    export let selectedOptions: IApiOptions;
     
     
     interface MultiSelectOption {
@@ -58,6 +58,9 @@
             title="Api Selector"
             source={apiSelectOptions}
             bind:target={selectedApiOption}
+            clearable={false}
+            complexTarget={true}
+            complexSource={true}
             isMulti={false}
         />
 
@@ -67,6 +70,9 @@
             title="Select source dataset"
             source={metaDataSelectOptions}
             bind:target={selectedMetaOption}
+            clearable={false}
+            complexTarget={true}
+            complexSource={true}
             on:change={testHandleMetaOptionsChange}
             isMulti={false}
         />

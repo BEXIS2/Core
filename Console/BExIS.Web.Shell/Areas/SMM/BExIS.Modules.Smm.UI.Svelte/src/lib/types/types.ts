@@ -24,6 +24,7 @@ export interface StepEntry {
     timeStamp: string,
     done: boolean,
     jobStatus: string,
+    finishedReview: boolean,
 }
 
 export interface MatchingProgress {

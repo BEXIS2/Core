@@ -13,6 +13,7 @@
 	let matched: boolean = row.stepStatus.resultFileName != "";
   let matchPending: boolean = !matched && row.stepStatus.jobKey != "";
   let matchFailed: boolean = row.stepStatus.jobStatus == "Failed";
+  let finishedReview: boolean = row.stepStatus.finishedReview;
 
     async function copyJobKey() {
         try {
@@ -39,6 +40,16 @@
 		<Fa icon={faEye} />
 	</button>
 
+  {#if matched && !finishedReview}
+    <button
+      title="Mark this step as reviewed to continue!"
+      class={`btn btn-sm btn-icon rounded-md variant-filled-primary`}
+      on:click|preventDefault={() => eventDispatchFn('FINISH')}
+    >
+		<Fa icon={faCheck} />
+	</button>
+  {/if}
+
 	{#if !matched && !done}
 		<button
 			title={'Delete step. Matching has failed against this api. You can safely delete this step or retry.'}
@@ -56,7 +67,7 @@
       class="btn btn-sm btn-icon rounded-md bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 hover:text-white transition-colors border border-slate-700/60 focus:outline-none focus:ring-1 focus:ring-slate-500"
     >
       <Fa icon={copied ? faCheck : faCopy} size="0.85x" class={copied ? 'text-emerald-400' : ''} />
-    </button>
+  </button>
 
 	{#if downloadLink != "" && !matchFailed}
       <a

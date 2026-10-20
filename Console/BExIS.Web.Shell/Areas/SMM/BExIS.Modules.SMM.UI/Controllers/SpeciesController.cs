@@ -698,6 +698,20 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
         [JsonNetFilter]
         [HttpPost]
+        public JsonResult MarkStepFinished(long datasetId, long versionId, int stepId)
+        {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (stepId < 0) throw new ArgumentException("stepId must be a positive value");
+
+            ResolveUserAndRights(datasetId);
+            ProgressHelper.MarkStepFinished(datasetId, versionId, stepId);
+
+            return Json(new { success = true, id = datasetId });
+        }
+
+        [JsonNetFilter]
+        [HttpPost]
         public async Task<JsonResult> MatchFileByStepId(long datasetId, long versionId, int stepId)
         {
             if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
