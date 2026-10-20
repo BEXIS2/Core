@@ -1,4 +1,5 @@
 ﻿using BExIS.Dim.Entities.Mappings;
+using BExIS.Modules.Smm.UI.Helpers.MatchingAPIs;
 using BExIS.Modules.Smm.UI.Models;
 using Newtonsoft.Json;
 using System;
@@ -191,7 +192,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
             SaveMatchingProgress(datasetId, versionId, matchingProgress);
         }
 
-        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string matchSourceVersion, string apiIdentifier, DateTime timeStamp)
+        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string matchSourceVersion, string apiIdentifier, IApiOptions apiOptions, DateTime timeStamp)
         {
             var matchingProgress = LoadMatchingProgress(datasetId, versionId);
 
@@ -202,6 +203,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                 if (!string.IsNullOrEmpty(jobKey)) s.JobKey = jobKey;
                 if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
                 if (!string.IsNullOrEmpty(matchSourceVersion)) s.MatchSourceVersion = matchSourceVersion;
+                if (apiOptions != null) s.SetTypedApiOptions(apiOptions);
                 s.ApiIdentifier = apiIdentifier;
                 s.TimeStamp = timeStamp;
                 matchingProgress.UpdateStep(s);

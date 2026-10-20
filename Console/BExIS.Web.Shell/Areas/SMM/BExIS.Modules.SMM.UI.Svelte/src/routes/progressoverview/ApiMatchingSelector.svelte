@@ -6,30 +6,30 @@
     export let externalApiMetadata: ExternalApiMetadata;
     let selectedApiOption: string = "";
     let selectedMetaOption: string = "";
-
+    
     const createDefaultClb = (): ClbOptions => ({
         type: 'clb',
-        sourceKey: '',
-        synonyms: true
+        sourceKey: ''
     });
-
+    
     const createDefaultGbif = (): GbifOptions => ({
         type: 'gbif',
         parameter1: '',
         parameter2: ''
     });
-
-
+    
     export let selectedOptions: IApiOptions = createDefaultClb();
-
+    
+    
     interface MultiSelectOption {
         value: string, label: string
     }
 
     $: apiSelectOptions = Object.entries(externalApiMetadata || {}).map(([key, value]) => {
+        console.log(`Key: ${key} || Value: ${JSON.stringify(value)}`);
         return {
             value: key,
-            label: key
+            label: value.apiLabel
         };
     });
 
@@ -54,16 +54,17 @@
 {#if apiSelectOptions.length > 0}
         <MultiSelect
             id="apiSelector"
+            label="Api Selector"
             title="Api Selector"
             source={apiSelectOptions}
             bind:target={selectedApiOption}
             isMulti={false}
         />
 
-        <!-- TODO: Replace this with api-specific child component! -->
         <MultiSelect
-            id="apiSelector"
-            title="Api Selector"
+            id="clbSourceSelector"
+            label="Select source dataset"
+            title="Select source dataset"
             source={metaDataSelectOptions}
             bind:target={selectedMetaOption}
             on:change={testHandleMetaOptionsChange}

@@ -16,6 +16,7 @@ namespace BExIS.Modules.Smm.UI.Models
     {
         [JsonProperty("sourceKeyInfo")]
         public List<SourceKeyInfoItem> SourceKeyInfo { get; set; }
+        public string ApiLabel { get; set; }
     }
 
     public class SourceKeyInfoItem

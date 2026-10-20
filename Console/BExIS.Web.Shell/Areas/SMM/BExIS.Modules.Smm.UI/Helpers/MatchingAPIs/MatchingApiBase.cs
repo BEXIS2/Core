@@ -49,7 +49,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
         // NOTE: to 'accept' means updating the respective SpeciesMatchingResult object in the database
         public abstract bool AcceptMatches(long datasetId, long versionId, StepEntry step, HashSet<long> acceptedIds);
 
-        public abstract string GenMatchingUrl();
+        public abstract string GenMatchingUrl(IApiOptions apiOptions);
 
         public HashSet<string> GetAcceptableMatchTypes()
         {

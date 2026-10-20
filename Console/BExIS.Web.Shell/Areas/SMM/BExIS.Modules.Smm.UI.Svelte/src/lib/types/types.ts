@@ -159,6 +159,7 @@ export interface SourceKeyInfoItem {
 }
 
 export interface ExternalApiSource {
+  apiLabel: string;
   sourceKeyInfo: SourceKeyInfoItem[];
 }
 
@@ -168,9 +169,8 @@ export interface ExternalApiMetadata {
 
 // apiOptions types that are actually send as a payload together with a file Matching request
 export interface ClbOptions {
-    type: 'clb'; // Discriminator (optional, but highly recommended)
+    type: 'clb';
     sourceKey: string;
-    synonyms: boolean;
 }
 
 export interface GbifOptions {

@@ -122,7 +122,7 @@
         matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
 
         // TODO: - enable EITHER reload or redirect
-        // goto("/matchingresult");
+        goto("/matchingresult");
         // reloadKey += 1;
     }
 

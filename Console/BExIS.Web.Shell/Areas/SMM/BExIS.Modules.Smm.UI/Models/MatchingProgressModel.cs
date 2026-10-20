@@ -2,6 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
+using BExIS.Modules.Smm.UI.Helpers.MatchingAPIs;
 
 namespace BExIS.Modules.Smm.UI.Models
 {
@@ -41,6 +44,7 @@ namespace BExIS.Modules.Smm.UI.Models
                 InputFileName = inputFileName,
                 ResultFileName = string.Empty,
                 ApiIdentifier = apiIdentifier,
+                ApiOptionsRaw = null,
                 DownloadLink = string.Empty,
                 JobKey = string.Empty,
                 MatchSource = string.Empty,
@@ -100,6 +104,7 @@ namespace BExIS.Modules.Smm.UI.Models
             existing.InputFileName = updatedStep.InputFileName;
             existing.ResultFileName = updatedStep.ResultFileName;
             existing.ApiIdentifier = updatedStep.ApiIdentifier;
+            existing.ApiOptionsRaw = updatedStep.ApiOptionsRaw;
             existing.DownloadLink = updatedStep.DownloadLink;
             existing.MatchSource = updatedStep.MatchSource;
             existing.MatchSourceVersion = updatedStep.MatchSourceVersion;
@@ -143,6 +148,39 @@ namespace BExIS.Modules.Smm.UI.Models
 
         // job key for tracking the matching job (if asynchronous)
         public string JobKey { get; set; }
+
+        // raw JSON payload for the API options. We persist this to the progress file.
+        [JsonProperty("apiOptions")]
+        public JObject ApiOptionsRaw { get; set; }
+
+        // Helper to obtain a typed IApiOptions using a MatchingApiProvider.
+        // The provider resolves the concrete options type based on ApiIdentifier.
+        public IApiOptions GetTypedApiOptions(MatchingApiProvider provider)
+        {
+            if (ApiOptionsRaw == null) return null;
+            if (provider == null) provider = new MatchingApiProvider();
+            return provider.ResolveOptions(ApiIdentifier, ApiOptionsRaw);
+        }
+
+        // Helper to set the ApiOptionsRaw from a typed IApiOptions instance.
+        // GenericOptions.Raw is preserved as-is; other types are serialized to JObject.
+        public void SetTypedApiOptions(IApiOptions options)
+        {
+            if (options == null)
+            {
+                ApiOptionsRaw = null;
+                return;
+            }
+
+            if (options is GenericOptions g)
+            {
+                ApiOptionsRaw = g.Raw;
+            }
+            else
+            {
+                ApiOptionsRaw = JObject.FromObject(options);
+            }
+        }
 
         public bool IsReadyToMatch()
         {

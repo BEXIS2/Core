@@ -33,7 +33,11 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override Type OptionsType => typeof(ClbOptions);
         
-        public override string BaseUrl => "https://api.checklistbank.org/dataset/3LR/match/nameusage/job";
+        public override string BaseUrl => "https://api.checklistbank.org/dataset/";
+
+        public string DefaultSourceKey => "316441";
+
+        public string BaseUrlSuffix => "/match/nameusage/job";
 
         public override HashSet<string> AcceptableMatchTypes => new HashSet<string>
         {
@@ -43,9 +47,15 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             "canonical"
         };
 
-        public override string GenMatchingUrl()
+        public override string GenMatchingUrl(IApiOptions apiOptions)
         {
-            return $"{BaseUrl}?format=csv";
+            if (apiOptions is ClbOptions clb)
+            {
+                return $"{BaseUrl}{clb.SourceKey}{BaseUrlSuffix}?format=csv";
+            } else
+            {
+                return $"{BaseUrl}?format=csv";
+            }
         }
 
         public override (string FilePath, int RowCount) GenerateInputFile(long datasetId, long dataStructureId, long versionId, int stepId)
@@ -323,7 +333,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                 }
                 else if (apiOptions is ClbOptions clb)
                 {
-                    Debug.WriteLine($"ClbOptions: SourceKey={clb.SourceKey}, Synonyms={clb.Synonyms}");
+                    Debug.WriteLine($"ClbOptions: SourceKey={clb.SourceKey}");
                 }
                 else if (apiOptions is GenericOptions gen)
                 {
@@ -352,8 +362,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             var password = credentials.Password;
 
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
-            var url = this.GenMatchingUrl();
-            // var url = "https://api.checklistbank.org/dataset/3LR/match/nameusage/job?format=csv";
+            var url = this.GenMatchingUrl(apiOptions);
 
             using (var content = new ByteArrayContent(fileBytes))
             {
@@ -371,28 +380,25 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                         var response = await _http.SendAsync(request);
                         string responseString = await response.Content.ReadAsStringAsync();
 
+                        // Try to parse response as JSON object
+                        var responseJson = JObject.Parse(responseString);
+
                         // try to parse the response string as JSON. If parsing fails treat the whole call as a failure
                         // because we cannot interpret the API response reliably.
-                        object responseJson;
                         try
                         {
-                            // TODO: source out handling and/or better failure handling
-                            // Try to parse response as JSON object so we can extract result.download and result.key
-                            var responseObject = JObject.Parse(responseString);
-                            responseJson = responseObject;
 
                             // If we have a matching progress step available, update it with download and key
                             if (step != null)
                             {
-                                var resultToken = responseObject["result"];
-                                if (resultToken != null)
+                                if (responseJson != null)
                                 {
-                                    var download = resultToken["download"]?.ToString();
-                                    var key = resultToken["key"]?.ToString();
-                                    var matchSource = resultToken["dataset"]?["title"]?.ToString();
-                                    var matchSourceVersion = resultToken["dataset"]?["version"]?.ToString();
+                                    var download = responseJson["result"]?["download"]?.ToString();
+                                    var key = responseJson["result"]?["key"]?.ToString();
+                                    var matchSource = responseJson["dataset"]?["title"]?.ToString();
+                                    var matchSourceVersion = responseJson["dataset"]?["key"]?.ToString();
 
-                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, matchSourceVersion, this.Identifier, DateTime.UtcNow);
+                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, matchSourceVersion, this.Identifier, apiOptions, DateTime.UtcNow);
                                 }
                             }
                         }

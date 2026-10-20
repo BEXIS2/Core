@@ -502,7 +502,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         existingOriginalNames.Add(varValue);
                     }
 
-                    // TODO: check success (but in general should be built in a way that it never fails)
                     ProgressHelper.CreateMatchingProgressFile(datasetId, versionId, rowCount);
 
                     // batch commit
@@ -739,7 +738,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 MatchingApiResponse response = await apiBase.MatchAsync(datasetId, versionId, filepath, matchingProgress, apiOptions);
                 response.StepId = step.Id;
 
-                return Json(new { success = true, data = response.Message });
+                return Json(new { success = true, data = response });
             }
             catch (Exception ex)
             {

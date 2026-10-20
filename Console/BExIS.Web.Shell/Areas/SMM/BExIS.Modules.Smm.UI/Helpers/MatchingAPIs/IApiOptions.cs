@@ -11,9 +11,6 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
         [JsonProperty("sourceKey")]
         [Required]
         public string SourceKey { get; set; }
-
-        [JsonProperty("synonyms")]
-        public bool Synonyms { get; set; }
     }
 
     // TODO: - remove (just an example)
