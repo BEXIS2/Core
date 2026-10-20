@@ -175,7 +175,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                 throw new InvalidOperationException("Only the latest step can be deleted.");
             }
 
-            if (latestInModel.IsCompleted() || !string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
+            if (!string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
             {
                 throw new InvalidOperationException($"The selected step {stepId} has associated results and thus can not be deleted.");
             }

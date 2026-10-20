@@ -56,24 +56,6 @@ namespace BExIS.Modules.Smm.UI.Models
             Steps.Add(entry);
         }
 
-        public bool AllStepsCompleted()
-        {
-            // Return true when there are no unfinished steps (i.e. no step with Done == false)
-            return Steps == null || Steps.All(s => s.IsCompleted());
-        }
-
-        public bool IsCompletedById(int stepId)
-        {
-            // Return false when there are no steps
-            if (Steps == null || Steps.Count == 0) return false;
-
-            var entry = Steps.FirstOrDefault(s => s.Id == stepId);
-
-            if (entry == null) return false;
-
-            return entry.IsCompleted();
-        }
-
         public string GetApiIdentifierById(int stepId)
         {
             // Return null when there are no steps
@@ -192,12 +174,6 @@ namespace BExIS.Modules.Smm.UI.Models
             // input file exists
             // matching process has not started for this step
             return !string.IsNullOrEmpty(InputFileName) && string.IsNullOrEmpty(JobKey) && string.IsNullOrEmpty(ResultFileName) && string.IsNullOrEmpty(DownloadLink);
-        }
-
-        public bool IsCompleted()
-        {
-            // step is completed when the result file is available and the API call is done
-            return !string.IsNullOrEmpty(ResultFileName);
         }
     }
 }

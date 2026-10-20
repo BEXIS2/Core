@@ -11,7 +11,6 @@ namespace BExIS.Modules.Smm.UI.Models
         public bool MarkerExists { get; set; }
         public bool MarkerStale { get; set; }
         public DateTime? MarkerStart { get; set; }
-        public bool StepCompleted { get; set; }
         public StepEntry Step { get; set; }
         public string JobStatus { get; set; }
     }

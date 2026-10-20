@@ -126,7 +126,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
             var directory = ProgressHelper.GetMatchingDir(datasetId, versionId) ?? throw new InvalidOperationException($"The data you requested does not exist for datasetId {datasetId}, versionId {versionId}");
             MatchingProgressModel matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
             var step = matchingProgress?.GetStepById(stepId) ?? throw new InvalidOperationException($"The step you requested does not exist for datasetId {datasetId}, versionId {versionId}, stepId {stepId}");
-            bool stepCompleted = step?.IsCompleted() ?? false;
 
             var jobStatus = await EnsureMatchingJobStatus(datasetId, versionId, step);
 
@@ -141,7 +140,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         MarkerExists = false,
                         MarkerStale = false,
                         MarkerStart = null,
-                        StepCompleted = false,
                         Step = step,
                         JobStatus = jobStatus.ToString()
                     }
@@ -165,7 +163,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         MarkerExists = false,
                         MarkerStale = false,
                         MarkerStart = null,
-                        StepCompleted = stepCompleted,
                         Step = step,
                         JobStatus = step.JobStatus
                     }
@@ -219,7 +216,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         MarkerExists = markerExists,
                         MarkerStale = markerStale,
                         MarkerStart = markerStart,
-                        StepCompleted = stepCompleted,
                         Step = step,
                         JobStatus = step.JobStatus
                     }
@@ -627,10 +623,13 @@ namespace BExIS.Modules.Smm.UI.Controllers
             ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-
-            if (!matchingProgress.AllStepsCompleted())
+            var latestStep = matchingProgress.GetLatestStep();
+            if (latestStep != null)
             {
-                throw new InvalidOperationException("Not all matching steps are completed yet. Please complete existing steps before generating a new matching input file.");
+                if (latestStep.FinishedReview == false)
+                {
+                    throw new InvalidOperationException("Please review the latest step first before you continue with matching");
+                }
             }
 
             var newStepId = matchingProgress.GetNewId();
@@ -795,11 +794,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
             ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
-
-            if (!matchingProgress.IsCompletedById(stepId))
-            {
-                throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
-            }
+            var step = matchingProgress.GetStepById(stepId) ?? throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
+            if (step.ResultFileName == "") throw new InvalidOperationException("The selected step has no result file");
 
             var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId) ?? throw new InvalidOperationException("No result file found");
 
@@ -873,16 +869,17 @@ namespace BExIS.Modules.Smm.UI.Controllers
             ResolveUserAndRights(datasetId);
 
             var matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
+            var step = matchingProgress.GetStepById(stepId) ?? throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
+            if (step.ResultFileName == "") throw new InvalidOperationException("The selected step has no result file");
+            if (step.FinishedReview == true) throw new InvalidOperationException("Can not accept matches from a step where use review is finished");
 
-            // TODO - rename/refine Step Completed logic
-            if (!matchingProgress.IsCompletedById(stepId))
-            {
-                throw new InvalidOperationException($"No valid matching job found in the matching progress data for the given stepId {stepId}");
-            }
+            // TODO DECIDE (either 1. or 2.)
+            // 1. Once a step has FinishedReview set to true, no further results can be accepted (this is the case right now) OR
+            // 2. Implement logic to handle accepting matches from steps in the past (this includes e.g. overwriting already matched results
+            //    and enabling the user to understand when this happens which is not trivial)
 
             try
             {
-                var step = matchingProgress.GetStepById(stepId);
                 var apiIdentifier = step.ApiIdentifier;
                 MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
 

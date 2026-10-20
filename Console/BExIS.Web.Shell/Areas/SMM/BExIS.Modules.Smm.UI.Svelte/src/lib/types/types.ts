@@ -44,7 +44,6 @@ export interface MatchingFileStatus {
     markerExists: boolean,
     markerStale: boolean,
     markerStart: string,
-    stepCompleted: boolean,
     step: StepEntry,
     jobStatus: string,
 }
