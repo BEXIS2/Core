@@ -103,9 +103,11 @@
     }
 
     async function requestFileAndMatching() {
-        // TODO: - apiIdentifier handling
-        // TODO: - validation for api and options select -> disable request button if invalid
-        const responseCreate = await genNewMatchFile($matchingSelection.datasetId, $matchingSelection.versionId, "CLB");
+        if (!selectedApiOptions || selectedApiOptions == undefined || !selectedApiOptions.type || selectedApiOptions.type == undefined) {
+            throw Error("The selected api or options do not fit the required format");
+        }
+
+        const responseCreate = await genNewMatchFile($matchingSelection.datasetId, $matchingSelection.versionId, selectedApiOptions.type);
         if (!responseCreate.success) {
             return;
         }
@@ -116,10 +118,6 @@
             console.error("Variable stepId could not be read from genNewMatchFile response: ", stepId);
             return;
         }
-
-
-        console.log("Selected Api Options: ");
-        console.log(selectedApiOptions)
 
         const responseMatch = await matchNextFile($matchingSelection.datasetId, $matchingSelection.versionId, stepId, selectedApiOptions);
         console.log(responseMatch);
