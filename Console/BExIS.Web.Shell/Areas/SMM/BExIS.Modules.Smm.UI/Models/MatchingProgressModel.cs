@@ -146,6 +146,8 @@ namespace BExIS.Modules.Smm.UI.Models
         // timestamp when the match request is sent
         public DateTime TimeStamp { get; set; }
 
+        public string JobStatus { get; set; }
+
         // job key for tracking the matching job (if asynchronous)
         public string JobKey { get; set; }
 

@@ -23,6 +23,7 @@ export interface StepEntry {
     downloadLink: string,
     timeStamp: string,
     done: boolean,
+    jobStatus: string,
 }
 
 export interface MatchingProgress {
@@ -43,7 +44,8 @@ export interface MatchingFileStatus {
     markerStale: boolean,
     markerStart: string,
     stepCompleted: boolean,
-    step: StepEntry
+    step: StepEntry,
+    jobStatus: string,
 }
 
 export type SpeciesMatchingRow = {

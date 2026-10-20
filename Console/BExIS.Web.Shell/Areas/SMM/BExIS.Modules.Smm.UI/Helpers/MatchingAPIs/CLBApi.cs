@@ -14,11 +14,11 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Policy;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web;
 using System.Web.Mvc;
-using System.IO.Compression;
 using Vaiona.Persistence.Api;
 using Vaiona.Web.Mvc.Modularity;
 
@@ -38,6 +38,8 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
         public string DefaultSourceKey => "316441";
 
         public string BaseUrlSuffix => "/match/nameusage/job";
+
+        public string BaseStatusUrl => "https://api.checklistbank.org/job/";
 
         public override HashSet<string> AcceptableMatchTypes => new HashSet<string>
         {
@@ -565,5 +567,66 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             }
         }
 
+        public override async Task<MatchingJobStatus> GetMatchingJobStatus(StepEntry step)
+        {
+            if (step == null || string.IsNullOrWhiteSpace(step.JobKey))
+            {
+                return MatchingJobStatus.Failed;
+            }
+
+            var url = $"{BaseStatusUrl}{step.JobKey}";
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                using (var response = await _http.SendAsync(request))
+                {
+                    Debug.WriteLine(response);
+
+                    string responseString = await response.Content.ReadAsStringAsync();
+                    Debug.WriteLine(responseString);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    JObject responseJson;
+                    try
+                    {
+                        responseJson = JObject.Parse(responseString);
+                    }
+                    catch (JsonException ex)
+                    {
+                        Debug.WriteLine("Failed to deserialize ChecklistBank status response: " + ex.Message);
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    var statusToken = responseJson["status"] ?? responseJson["result"]?["status"];
+                    if (statusToken == null || statusToken.Type == JTokenType.Null)
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    var status = statusToken.ToString();
+                    if (string.Equals(status, "finished", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return MatchingJobStatus.Finished;
+                    }
+
+                    if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    return MatchingJobStatus.Running;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Failed to retrieve ChecklistBank job status: " + ex.Message);
+                return MatchingJobStatus.Failed;
+            }
+        }
     }
 }

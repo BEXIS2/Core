@@ -212,6 +212,18 @@ namespace BExIS.Modules.Smm.UI.Helpers
             SaveMatchingProgress(datasetId, versionId, matchingProgress);
         }
 
+        public static void UpdateStepJobStatus(long datasetId, long versionId, int stepId, MatchingJobStatus jobStatus)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.JobStatus = jobStatus.ToString();
+                matchingProgress.UpdateStep(s);
+            }
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
         public static void SaveMatchingProgress(long datasetId, long versionId, MatchingProgressModel model)
         {
             string directory = RequireMatchingDir(datasetId, versionId);

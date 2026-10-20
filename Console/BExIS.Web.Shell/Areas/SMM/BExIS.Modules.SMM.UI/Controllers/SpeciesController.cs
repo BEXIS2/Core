@@ -114,7 +114,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
         [JsonNetFilter]
         [HttpGet]
         // Returns status information about a matching result file (exists, downloading, matching progress coherence)
-        public JsonResult GetMatchingFileStatus(long datasetId, long versionId, int stepId)
+        public async Task<JsonResult> GetMatchingFileStatus(long datasetId, long versionId, int stepId)
         {
             if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
             if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
@@ -127,6 +127,28 @@ namespace BExIS.Modules.Smm.UI.Controllers
             MatchingProgressModel matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
             var step = matchingProgress?.GetStepById(stepId) ?? throw new InvalidOperationException($"The step you requested does not exist for datasetId {datasetId}, versionId {versionId}, stepId {stepId}");
             bool stepCompleted = step?.IsCompleted() ?? false;
+
+            var jobStatus = await EnsureMatchingJobStatus(datasetId, versionId, step);
+
+            if (jobStatus == MatchingJobStatus.Failed || jobStatus == MatchingJobStatus.Running)
+            {
+                return Json(new
+                {
+                    success = true,
+                    data = new MatchingFileStatus
+                    {
+                        FileExists = false,
+                        MarkerExists = false,
+                        MarkerStale = false,
+                        MarkerStart = null,
+                        StepCompleted = false,
+                        Step = step,
+                        JobStatus = jobStatus.ToString()
+                    }
+                }, JsonRequestBehavior.AllowGet);
+            }
+
+            step.JobStatus = jobStatus.ToString();
 
             // result file
             var filename = ProgressHelper.GenMatchingFileName(true, datasetId, stepId);
@@ -144,7 +166,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         MarkerStale = false,
                         MarkerStart = null,
                         StepCompleted = stepCompleted,
-                        Step = step
+                        Step = step,
+                        JobStatus = step.JobStatus
                     }
                 }, JsonRequestBehavior.AllowGet);
             }
@@ -197,7 +220,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         MarkerStale = markerStale,
                         MarkerStart = markerStart,
                         StepCompleted = stepCompleted,
-                        Step = step
+                        Step = step,
+                        JobStatus = step.JobStatus
                     }
                 }, JsonRequestBehavior.AllowGet);
             }
@@ -930,6 +954,31 @@ namespace BExIS.Modules.Smm.UI.Controllers
                     }
                 }
             }
+        }
+
+        public async Task<MatchingJobStatus> EnsureMatchingJobStatus(long datasetId, long versionId, StepEntry step)
+        {
+            if (step == null) throw new ArgumentException("Step is null");
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+
+            if (step.JobStatus == "Finished")
+            {
+                return MatchingJobStatus.Finished;
+            }
+            else if (step.JobStatus == "Failed")
+            {
+                return MatchingJobStatus.Failed;
+            }
+
+            // else: step.JobStatus is unknown, so we need to check with the API
+            var apiIdentifier = step.ApiIdentifier;
+            MatchingApiBase apiBase = matchingApiProvider.GetApi(apiIdentifier);
+            var status = await apiBase.GetMatchingJobStatus(step);
+
+            ProgressHelper.UpdateStepJobStatus(datasetId, versionId, step.Id, status);
+
+            return status;
         }
 
         // Returns the datastructure id for the given dataset id, or null if not found or on error

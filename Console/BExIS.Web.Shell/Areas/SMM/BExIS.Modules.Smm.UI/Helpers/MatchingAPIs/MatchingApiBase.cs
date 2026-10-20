@@ -51,6 +51,8 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public abstract string GenMatchingUrl(IApiOptions apiOptions);
 
+        public abstract Task<MatchingJobStatus> GetMatchingJobStatus(StepEntry step);
+
         public HashSet<string> GetAcceptableMatchTypes()
         {
             return AcceptableMatchTypes;
