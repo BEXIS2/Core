@@ -4,6 +4,7 @@ import Fa from 'svelte-fa';
     faDatabase,
     faClock
   } from '@fortawesome/free-solid-svg-icons';
+	import { formatDateTime } from '$lib/helper/formatDateTime';
 
     export let value;
     export let row: any;
@@ -24,6 +25,6 @@ import Fa from 'svelte-fa';
 
     <div class="flex items-center gap-1 text-[11px] font-mono text-slate-400 shrink-0">
       <Fa icon={faClock} class="text-slate-600 text-[10px]" />
-      <span>{row.original.stepMetrics.timeStamp}</span>
+      <span>{formatDateTime(row.original.stepMetrics.timeStamp)}</span>
     </div>
   </div>
