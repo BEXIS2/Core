@@ -15,6 +15,7 @@ using BExIS.Modules.Smm.UI.Models;
 using BExIS.Security.Entities.Authorization;
 using BExIS.Security.Entities.Requests;
 using BExIS.Security.Entities.Subjects;
+using BExIS.Security.Entities.Versions;
 using BExIS.Security.Services.Authorization;
 using BExIS.Security.Services.Objects;
 using BExIS.Security.Services.Subjects;
@@ -52,6 +53,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
         // Provides access to file based matching Api functions (file creation, - reading, matching via request, ...)
         readonly MatchingApiProvider matchingApiProvider = new MatchingApiProvider();
+
+        readonly NameMatchingApiProvider nameMatchingApiProvider = new NameMatchingApiProvider();
 
         // used only for accessing local DataStatistics api
         private static readonly HttpClient _httpClient = new HttpClient();
@@ -567,6 +570,32 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
         [JsonNetFilter]
         [HttpGet]
+        // Same as ViewTailored but only for unconfirmed entries (used to load data for name based matching page)
+        public JsonResult ViewUnmatched(long datasetId, long versionId)
+        {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+
+            ResolveUserAndRights(datasetId);
+
+            var result = MatchingResultHelper.GetAllUnmatched(datasetId, versionId);
+
+            if (result == null)
+            {
+                throw new InvalidOperationException("No matching results found for this dataset");
+            }
+
+            return Json(new
+            {
+                succes = true,
+                id = datasetId,
+                message = result
+            }, JsonRequestBehavior.AllowGet
+            );
+        }
+
+        [JsonNetFilter]
+        [HttpGet]
         public JsonResult ViewProgress(long datasetId, long versionId)
         {
             if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
@@ -707,6 +736,57 @@ namespace BExIS.Modules.Smm.UI.Controllers
             ProgressHelper.MarkStepFinished(datasetId, versionId, stepId);
 
             return Json(new { success = true, id = datasetId });
+        }
+
+        [JsonNetFilter]
+        [HttpPost]
+        public async Task<JsonResult> MatchName(string apiIdentifier, SpeciesMatchingResult inputRow, INameApiOptions apiOptions)
+        {
+            if (string.IsNullOrWhiteSpace(apiIdentifier)) throw new ArgumentException("apiIdentifier is invalid");
+            if (inputRow == null) throw new ArgumentException("inputRow is null");
+            
+            NameMatchingApiBase apiBase = nameMatchingApiProvider.GetApi(apiIdentifier);
+            JsonResult response = await apiBase.RequestMatchesAsync(inputRow, apiOptions);
+
+            return Json(new { success = true, data = response });
+        }
+
+        [JsonNetFilter]
+        [HttpPost]
+        public JsonResult AcceptNameMatch(long datasetId, long versionIt, MatchingResultRow resultRow)
+        {
+            if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
+            if (versionIt <= 0) throw new ArgumentException("versionIt must be greater than 0");
+            if (resultRow == null) throw new ArgumentException("resultRow is null");
+            ResolveUserAndRights(datasetId);
+
+            // TODO: Implement logic to accept the name match and update the SpeciesMatchingResult accordingly.
+
+            return Json(new { success = true, id = datasetId });
+        }
+
+        [JsonNetFilter]
+        [HttpPost]
+        public JsonResult MatchNameInternal(SpeciesMatchingResult inputRow)
+        {
+            if (inputRow == null) throw new ArgumentException("inputRow is null");
+
+            Debug.WriteLine("RUNNING MatchNameInternal");
+
+            string name = inputRow.OriginalName;
+            if (inputRow.EditedName != "") name = inputRow.EditedName;
+
+            using (var smrm = new SpeciesMatchingResultManager())
+            {
+                var repo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
+
+                var dbResults = repo.Query()
+                    .Where(r => r.OriginalName == name || r.EditedName == name)
+                    .Take(10)
+                    .ToList();
+
+                return Json(new { success = true, data = dbResults });
+            }
         }
 
         [JsonNetFilter]

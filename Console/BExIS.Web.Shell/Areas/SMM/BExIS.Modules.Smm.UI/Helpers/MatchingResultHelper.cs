@@ -39,6 +39,24 @@ namespace BExIS.Modules.Smm.UI.Helpers
             }
         }
 
+        public static List<SpeciesMatchingResult> GetAllUnmatched(long datasetId, long versionId)
+        {
+            try
+            {
+                using (var smrm = new SpeciesMatchingResultManager())
+                {
+                    var smrmRepo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
+                    List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId && r.ConfirmedByUser == false).ToList();
+
+                    return result;
+                }
+            }
+            catch (Exception ex)
+            {
+                return null;
+            }
+        }
+
         public static bool ApplyTailorEdits(long datasetId, long versionId, List<TailorEdit> edits)
         {
             try
