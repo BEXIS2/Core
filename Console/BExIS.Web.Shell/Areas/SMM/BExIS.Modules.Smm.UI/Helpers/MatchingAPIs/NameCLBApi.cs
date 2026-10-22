@@ -2,11 +2,8 @@
 using BExIS.Modules.Smm.UI.Models;
 using Newtonsoft.Json;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
-using System.Web;
 using System.Web.Mvc;
 
 namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
@@ -19,9 +16,9 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override string BaseUrl => "https://api.checklistbank.org/dataset/";
 
-        public string DefaultSourceKey => "316441";
+        public static string DefaultSourceKey => "316441";
 
-        public string BaseUrlSuffix => "/match/nameusage";
+        public static string BaseUrlSuffix => "/match/nameusage";
 
         public override async Task<JsonResult> RequestMatchesAsync(SpeciesMatchingResult matchingRow, INameApiOptions apiOptions)
         {

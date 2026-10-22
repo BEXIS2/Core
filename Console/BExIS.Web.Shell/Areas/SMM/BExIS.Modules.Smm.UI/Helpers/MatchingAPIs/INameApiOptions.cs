@@ -1,14 +1,14 @@
 ﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 {
+    // INameApiOptions is an interface used to describe options for each api
+    // On a (name-based) api related request, we get the selected api and INameApiOptions
+    // NameMatchingApiProvider.ResolveOptions resolves to the specific type of the inheritor (for example NameClbOptions)
+    // If resolving fails, the apiOptions are treated as null
+    // INameApiOptions will NOT be stored!
     public interface INameApiOptions { }
 
     public class NameClbOptions : INameApiOptions

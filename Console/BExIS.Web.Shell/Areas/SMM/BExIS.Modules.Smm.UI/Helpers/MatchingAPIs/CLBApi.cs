@@ -14,11 +14,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Security.Policy;
 using System.Text;
 using System.Threading.Tasks;
-using System.Web;
-using System.Web.Mvc;
 using Vaiona.Persistence.Api;
 using Vaiona.Web.Mvc.Modularity;
 

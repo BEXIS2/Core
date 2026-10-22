@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using System.Web;
 
 namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 {
@@ -19,7 +18,6 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
             var apiList = new List<NameMatchingApiBase>
             {
-                // TODO: Add new APIs here
                 new NameCLBApi(sharedClient),
             };
 
