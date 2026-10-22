@@ -56,7 +56,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                 return $"{BaseUrl}{clb.SourceKey}{BaseUrlSuffix}?format=csv";
             } else
             {
-                return $"{BaseUrl}?format=csv";
+                return $"{BaseUrl}{DefaultSourceKey}{BaseUrlSuffix}?format=csv";
             }
         }
 
