@@ -110,6 +110,11 @@
         const responseCreate = await genNewMatchFile($matchingSelection.datasetId, $matchingSelection.versionId, selectedApiOptions.type);
         if (!responseCreate.success) {
             return;
+        } else {
+            notificationStore.showNotification({
+                notificationType: notificationType.success,
+                message: `Succesfully generated your matching input file!`
+            });
         }
 
         var stepId: number = responseCreate.data.data.stepId;
@@ -126,13 +131,24 @@
             console.error("Error matching next file");
             reloadKey += 1;
             return;
+        } else {
+            // external API failure
+            if (!responseMatch.data.success) {
+                notificationStore.showNotification({
+                    notificationType: notificationType.error,
+                    message: `The API you selected is not reachable at the moment. Please try again later. You can safely delete the matching step and try a different method.`
+                });
+                reloadKey += 1;
+                return;
+            // success
+            } else {
+                matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
+
+                // TODO: - enable EITHER reload or redirect
+                // goto("/matchingresult");
+                // reloadKey += 1;
+            }
         }
-
-        matchingSelection.update(s => ({ ...s, stepId: responseMatch.data.data?.stepId }));
-
-        // TODO: - enable EITHER reload or redirect
-        goto("/matchingresult");
-        // reloadKey += 1;
     }
 
 </script>
@@ -181,8 +197,9 @@
                         <p>For this dataset, no matching request have been done to external APIs. Feel free to check or edit the current matching data or begin matching.</p>
                     {/if}
 
-                    <div class="flex items-center justify-center pt-2">
+                    <div class="flex items-center justify-center pt-2 gap-x-2">
                         <button class="btn variant-filled-primary" title="Redirects you to a new page where you see all unique scientific names of your dataset (including matching results) and are able to apply changes." on:click|preventDefault={() => goto("/tailorview")}>View matching data</button>
+                        <button class="btn variant-filled-secondary" title="Redirects you to the page where you can edit and match singular rows." on:click|preventDefault={() => goto('/namebased')}>Name based matching</button>
                     </div>
 
                     {#if !data.matchingProgress.steps || data.matchingProgress.steps.length === 0 || data.matchingProgress.steps[data.matchingProgress.steps.length - 1]?.finishedReview === true}

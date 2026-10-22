@@ -380,6 +380,20 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                     {
                         // HttpResponseMessage response = await _http.PostAsync(url, content);
                         var response = await _http.SendAsync(request);
+
+                        // API is down or returns non-success status code, return error response
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            string errorContent = await response.Content.ReadAsStringAsync();
+                            return new MatchingApiResponse
+                            {
+                                Success = false,
+                                StatusCode = (int?)response.StatusCode,
+                                Message = $"API returned non-success status: {response.StatusCode}. Content: {errorContent}",
+                                Payload = errorContent
+                            };
+                        }
+
                         string responseString = await response.Content.ReadAsStringAsync();
 
                         // Try to parse response as JSON object

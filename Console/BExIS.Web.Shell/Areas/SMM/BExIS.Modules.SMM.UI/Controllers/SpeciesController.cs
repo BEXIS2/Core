@@ -775,7 +775,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 MatchingApiResponse response = await apiBase.MatchAsync(datasetId, versionId, filepath, matchingProgress, apiOptions);
                 response.StepId = step.Id;
 
-                return Json(new { success = true, data = response });
+                return Json(new { success = response.Success, data = response });
             }
             catch (Exception ex)
             {
