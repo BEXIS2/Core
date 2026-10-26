@@ -1,5 +1,13 @@
 // global types
 
+export type DataCleaningConfig = {
+    [key: string]: {
+        apply: boolean;
+        description: string;
+        label: string;
+    };
+}
+
 export interface MappingEntry {
     variableId: number,
     variableName: string,

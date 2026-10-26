@@ -1,9 +1,9 @@
 <script lang="ts">
     import { Page, pageContentLayoutType, Spinner, Table, ClientDB, type TableConfig } from "@bexis2/bexis2-core-ui";
 	import { Modal, getModalStore } from '@skeletonlabs/skeleton';
-    import { SlideToggle } from "@skeletonlabs/skeleton";
     import { loadResult } from "./services";
-    import { tailorEditStore, tailorOnlyEditsStore, cleanConfig, cleanName } from "./data";
+    import { tailorEditStore, tailorOnlyEditsStore } from "./data";
+    import { _cleanConfig, cleanName } from "$lib/helper/dataCleaning";
     import { matchingSelection } from '../../lib/stores/selectionStore';
     import { writable } from "svelte/store";
     import { type SpeciesMatchingRow } from "$lib/types/types";
@@ -14,8 +14,8 @@
 	import EditSubmitModal from "./EditSubmitModal.svelte";
     import { faPen, faMousePointer } from "@fortawesome/free-solid-svg-icons";
     import Fa from 'svelte-fa';
-	import { goto } from "$app/navigation";
 	import ContinueWithoutSavingModal from "./ContinueWithoutSavingModal.svelte";
+	import DataCleaningConfig from "$lib/components/DataCleaningConfig.svelte";
 
 	const modalStore = getModalStore();
 
@@ -24,6 +24,7 @@
     let confirmedCount: number = 0;
     let percentage: number = totalCount > 0 ? (confirmedCount / totalCount) * 100 : 0;
 
+    let cleanConfig = _cleanConfig;
     let processingDataCleaning: boolean = false;
 
     let tableInDOM: boolean = true;
@@ -583,43 +584,11 @@
     {#await load()}
         <Spinner textCss="text-surface-800" label="Loading content and preparing visualization"/>
     {:then data} 
-        <h2 class="h2">Data cleaning config</h2>
-        <button class="btn variant-filled-error"
-            disabled={processingDataCleaning}
-            on:click|preventDefault={() => setAllToggles(false)}
-        >
-            Toggle all off
-        </button>
-        
-        <button class="btn variant-filled-success"
-            disabled={processingDataCleaning}
-            on:click|preventDefault={() => setAllToggles(true)}
-        >
-            Toggle all on
-        </button>
-        <div class="grid grid-cols-3 gap-x-14 gap-y-1">
-            {#each Object.entries(cleanConfig) as [key, conf]}
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <button 
-            class="btn variant-ghost-primary flex items-center justify-between p-3 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none"
-            title={conf.description}
-            disabled={processingDataCleaning}
-            on:click={() => {
-                conf.apply = !conf.apply;
-                toggleDataCleaning();
-            }}
-            >
-                <span class="flex items-center gap-x-2">
-                    <!-- svelte-ignore a11y-click-events-have-key-events -->
-                    <!-- svelte-ignore a11y-no-static-element-interactions -->
-                    <div class="flex items-center" on:click|stopPropagation>
-                        <SlideToggle name={conf.label} disabled={processingDataCleaning} bind:checked={conf.apply} on:change={toggleDataCleaning}></SlideToggle>
-                    </div>
-                    {conf.label}
-                    </span>
-            </button>
-            {/each}
-        </div>
+        <DataCleaningConfig 
+            bind:cleanConfig={cleanConfig}
+            bind:processingDataCleaning={processingDataCleaning}
+            toggleDataCleaning={toggleDataCleaning}
+        />
 
         <h2 class="h2">Global Actions</h2>
         <button class="btn variant-filled-primary">Match all internal</button>
