@@ -94,14 +94,23 @@ export type SpeciesMatchingRow = {
     timeStampMatch: string
 }
 
+// Subset of SpeciesMatchingRow
+// a lighter version into which we parse all file based matching results to
 export interface GenericMatchingResult {
+    // custom ID (should always be SpeciesMatchingResult ID)
     original_ID: string,
+    
+    // IndexedDB ID
     __id: number,
+    
+    // original data provided by user dataset
     original_scientificName: string,
-    scientificName: string,
     original_rank?: string,
     original_kingdom?: string,
     original_authorship?: string,
+
+    // match data provided by external API
+    scientificName: string,
     matchType?: string,
     matchIssues?: string,
     id: string,
@@ -145,52 +154,6 @@ export interface CLBMatchingResult {
     classification: string,
 }
 
-export interface ClbNameUsageClassification {
-    id: string,
-    name: string,
-    authorship: string,
-    rank: string,
-    code: string,
-    status: string,
-    namesIndexId: number,
-    sectorKey: number,
-    label: string,
-    parentId: string,
-    labelHtml: string,
-} 
-
-export interface ClbNameUsage {
-    id: string,
-    name: string,
-    authorship: string,
-    rank: string,
-    code: string,
-    status: string,
-    namesIndexId: number,
-    sectorKey: number,
-    classification: ClbNameUsageClassification[],
-    label: string,
-    parentId: string,
-    labelHtml: string,
-}
-
-export interface ClbNameOriginal {
-    name: string,
-    status: string,
-    label: string,
-    labelHtml: string,
-}
-
-export interface ClbNameMatchingResult {
-    usage: ClbNameUsage,
-    sectorKey: number,
-    type: string,
-    alternatives?: ClbNameUsage[],
-    original: ClbNameOriginal,
-    id: string,
-    match: boolean
-}
-
 export type AcceptMatchesRequest = {
     datasetId: number,
     versionId: number,
@@ -229,6 +192,3 @@ export interface GbifOptions {
 
 // Representing the IApiOptions interface as a Union type
 export type IApiOptions = ClbOptions | GbifOptions
-
-// possible name matching result types
-export type NameMatchingResult = ClbNameMatchingResult | SpeciesMatchingRow[]

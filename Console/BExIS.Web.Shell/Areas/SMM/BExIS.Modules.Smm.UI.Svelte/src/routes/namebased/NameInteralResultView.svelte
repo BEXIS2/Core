@@ -81,76 +81,83 @@
                         <td class="py-3.5 px-4 align-top">
                             <div class="flex flex-wrap items-center gap-1">
                                 <div class="flex items-center gap-1">
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('GENUS')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            GENUS:
+                                    {#if r.taxonGenus}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('GENUS')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                GENUS:
+                                            </span>
+                                            <span class="italic">{r.taxonGenus}</span>
                                         </span>
-                                        <span class="italic">{r.taxonGenus}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
-
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
                                     
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('FAMILY')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            FAMILY:
+                                    {#if r.taxonFamily}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('FAMILY')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                FAMILY:
+                                            </span>
+                                            <span class="italic">{r.taxonFamily}</span>
                                         </span>
-                                        <span class="italic">{r.taxonFamily}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
 
-                                    
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('ORDER')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            ORDER:
+                                    {#if r.taxonOrder}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('ORDER')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                ORDER:
+                                            </span>
+                                            <span class="italic">{r.taxonOrder}</span>
                                         </span>
-                                        <span class="italic">{r.taxonOrder}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
 
-                                    
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('CLASS')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            CLASS:
+                                    {#if r.taxonClass}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('CLASS')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                CLASS:
+                                            </span>
+                                            <span class="italic">{r.taxonClass}</span>
                                         </span>
-                                        <span class="italic">{r.taxonClass}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
 
-                                    
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('PHYLUM')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            PHYLUM:
+                                    {#if r.taxonPhylum}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('PHYLUM')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                PHYLUM:
+                                            </span>
+                                            <span class="italic">{r.taxonPhylum}</span>
                                         </span>
-                                        <span class="italic">{r.taxonPhylum}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
 
-                                    
-                                    <span 
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('KINGDOM')}"
-                                    >
-                                        <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
-                                            KINGDOM:
+                                    {#if r.taxonKingdom}
+                                        <span 
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium {getRankStyle('KINGDOM')}"
+                                        >
+                                            <span class="text-[9px] font-bold opacity-60 uppercase font-mono">
+                                                KINGDOM:
+                                            </span>
+                                            <span class="italic">{r.taxonKingdom}</span>
                                         </span>
-                                        <span class="italic">{r.taxonKingdom}</span>
-                                    </span>
 
-                                    <span class="text-slate-300 text-xs select-none">›</span>
+                                        <span class="text-slate-300 text-xs select-none">›</span>
+                                    {/if}
                                 </div>
                             </div>
                         </td>

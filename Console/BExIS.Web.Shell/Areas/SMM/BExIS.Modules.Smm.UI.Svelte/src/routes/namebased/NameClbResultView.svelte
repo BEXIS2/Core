@@ -1,6 +1,6 @@
 
 <script lang="ts">
-	import type { ClbNameMatchingResult } from "$lib/types/types";
+	import type { ClbNameMatchingResult } from "./types";
 
     export let results: ClbNameMatchingResult;
 
@@ -40,9 +40,13 @@
 
 {#if results}
     {#if results.match}
-        <p>MATCHED TRUE - Showing the best match at the top and all possible alternatives below.</p>
+        <p class="text-xs sm:text-sm font-medium text-green-500 dark:text-green-300">
+            Match succesful - Showing the best match at the top and all possible alternatives below.
+        </p>
     {:else}
-        <p>MATCHED FALSE - Showing only alternatives.</p>
+        <p class="text-xs sm:text-sm font-medium text-green-500 dark:text-green-300">
+            No Match - Showing only alternatives.
+        </p>
     {/if}
 {/if}
         

@@ -771,8 +771,6 @@ namespace BExIS.Modules.Smm.UI.Controllers
         {
             if (inputRow == null) throw new ArgumentException("inputRow is null");
 
-            Debug.WriteLine("RUNNING MatchNameInternal");
-
             string name = inputRow.OriginalName;
             if (inputRow.EditedName != "") name = inputRow.EditedName;
 
@@ -781,7 +779,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 var repo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
 
                 var dbResults = repo.Query()
-                    .Where(r => r.OriginalName == name || r.EditedName == name)
+                    .Where(r => r.ConfirmedByUser == true && (r.OriginalName == name || r.EditedName == name))
                     .Take(10)
                     .ToList();
 
