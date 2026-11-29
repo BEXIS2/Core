@@ -3,7 +3,7 @@
 	import Fa from "svelte-fa";
  import { faDownload, faSave } from "@fortawesome/free-solid-svg-icons";
 	import Request from "./Request.svelte";
-	import { positionType, Spinner } from "@bexis2/bexis2-core-ui";
+	import { positionType, Spinner, notificationStore, notificationType } from "@bexis2/bexis2-core-ui";
 	import { ProgressRadial } from "@skeletonlabs/skeleton";
   import {scope} from '../../view/stores';
 	import { get } from "svelte/store";
@@ -28,6 +28,7 @@ export let requestExist: boolean = false; // user has already requested the data
 
  $:isDownloading = false;
  $:exceptAgreement = !isPublic || (isPublic && data_aggrement === "none") ? true : exceptAgreement;
+ $:downloadError = "";
 
  let excelMaxRows = 1048576;
  let selectedFormat = "";
@@ -54,19 +55,27 @@ export let requestExist: boolean = false; // user has already requested the data
 async function downloadDatasetFn()
 {
   isDownloading = true;
-  const res = await downloadZip(id, null, versionId);
-  if(res)
-  {
-    // get name
-    const cd = res.headers['content-disposition'];
-    let fileName = 'download';
-    
-    if (cd) {
-      const match = cd.match(/filename\*?=(?:UTF-8'')?"?([^\";]+)"?/i);
-      if (match?.[1]) fileName = decodeURIComponent(match[1]);
-    }
+  downloadError = "";
+  try {
+    const res = await downloadZip(id, null, versionId);
+    if(res)
+    {
+      // get name
+      const cd = res.headers['content-disposition'];
+      let fileName = 'download';
+      
+      if (cd) {
+        const match = cd.match(/filename\*?=(?:UTF-8'')?"?([^\";]+)"?/i);
+        if (match?.[1]) fileName = decodeURIComponent(match[1]);
+      }
 
-    sendDataTo(res.data,fileName, "application/zip");
+      sendDataTo(res.data,fileName, "application/zip");
+    }
+  } catch (error) {
+    downloadError = error.message || 'Download failed.';
+    notificationStore.showNotification({ notificationType: notificationType.error, message: downloadError });
+  } finally {
+    isDownloading = false;
   }
 }
 
@@ -82,6 +91,7 @@ async function downloadDatasetWithFormatFn(event)
   }
 
   isDownloading = true;
+  downloadError = "";
 
   let f = false;
   const s = get(scope);
@@ -95,24 +105,30 @@ async function downloadDatasetWithFormatFn(event)
     f = false;
   }
 
-  const res = await downloadZip(id, format, versionId, f , withUnits,s);
+  try {
+    const res = await downloadZip(id, format, versionId, f , withUnits,s);
   
-  if(res)
-  {
-    const file = res.data;
+    if(res)
+    {
+      const file = res.data;
 
-    // get name
-    const cd = res.headers['content-disposition'];
-    let fileName = 'download';
-    
-    if (cd) {
-      const match = cd.match(/filename\*?=(?:UTF-8'')?"?([^\";]+)"?/i);
-      if (match?.[1]) fileName = decodeURIComponent(match[1]);
+      // get name
+      const cd = res.headers['content-disposition'];
+      let fileName = 'download';
+      
+      if (cd) {
+        const match = cd.match(/filename\*?=(?:UTF-8'')?"?([^\";]+)"?/i);
+        if (match?.[1]) fileName = decodeURIComponent(match[1]);
+      }
+
+      sendDataTo(file, fileName, "application/zip");
     }
-
-    sendDataTo(file, fileName, "application/zip");
+  } catch (error) {
+    downloadError = error.message || 'Download failed.';
+    notificationStore.showNotification({ notificationType: notificationType.error, message: downloadError });
+  } finally {
+    isDownloading = false;
   }
- 
 }
 
 function sendDataTo(data, name, type)
@@ -147,6 +163,11 @@ function sendDataTo(data, name, type)
  <div class="flex ">
   <h4 class="h4 grow">Download</h4> 
 </div>
+   {#if downloadError}
+   <div class="mb-2 rounded border border-error-500 bg-error-100 p-2 text-sm text-error-700">
+     {downloadError}
+   </div>
+   {/if}
    
    <div class="input-group input-group-divider grid-cols-[1fr_auto]" >
     
