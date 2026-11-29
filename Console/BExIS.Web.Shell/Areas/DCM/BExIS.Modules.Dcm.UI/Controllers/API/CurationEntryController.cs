@@ -295,7 +295,19 @@ namespace BExIS.Modules.Dcm.UI.Controllers
                                     .FirstOrDefault(x => x.Type == CurationEntryType.StatusEntryItem),
                                 AllEntries = curationGroup,
                                 FilteredEntries = curationGroup
-                                    .Where(e => e.Type != CurationEntryType.StatusEntryItem && e.Type != CurationEntryType.None)
+                                    .Where(e => e.Type != CurationEntryType.StatusEntryItem && e.Type != CurationEntryType.None),
+                                HasRelease = versionGroup.Any(v => v.Tag != null && v.Tag.Final),
+                                IsLatestReleased = versionGroup
+                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
+                                    .OrderByDescending(v => v.Timestamp)
+                                    .Select(v => v.Tag != null && v.Tag.Final)
+                                    .FirstOrDefault(),
+                                IsPublic = versionGroup
+                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
+                                    .OrderByDescending(v => v.Timestamp)
+                                    .Select(v => v.PublicAccess)
+                                    .FirstOrDefault(),
+                                HasPublicVersion = versionGroup.Any(v => v.PublicAccess)
                             } into temp
                             select new
                             {
@@ -321,18 +333,10 @@ namespace BExIS.Modules.Dcm.UI.Controllers
                                     .Count(e => !e.UserIsDone && e.IsApproved),
                                 Count_UserIsDone_False_IsApproved_False = temp.FilteredEntries
                                     .Count(e => !e.UserIsDone && !e.IsApproved),
-                                HasRelease = versionGroup.Any(v => v.Tag != null && v.Tag.Final),
-                                IsLatestReleased = versionGroup
-                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
-                                    .OrderByDescending(v => v.Timestamp)
-                                    .Select(v => v.Tag != null && v.Tag.Final)
-                                    .FirstOrDefault(),
-                                IsPublic = versionGroup
-                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
-                                    .OrderByDescending(v => v.Timestamp)
-                                    .Select(v => v.PublicAccess)
-                                    .FirstOrDefault(),
-                                HasPublicVersion = versionGroup.Any(v => v.PublicAccess)
+                                HasRelease = temp.HasRelease,
+                                IsLatestReleased = temp.IsLatestReleased,
+                                IsPublic = temp.IsPublic,
+                                HasPublicVersion = temp.HasPublicVersion
                             };
 
                 var curationLabels = GetCurationLabels();
