@@ -325,7 +325,7 @@ namespace BExIS.Modules.Dcm.UI.Controllers
 
                 var curationLabels = GetCurationLabels();
 
-                return Request.CreateResponse(HttpStatusCode.OK, new { datasets = query.ToList(), curationLabels });
+                return Request.CreateResponse(HttpStatusCode.OK, new { datasets = query.OrderByDescending(x => x.DatasetId).ToList(), curationLabels });
             }
         }
 
