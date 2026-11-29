@@ -52,7 +52,7 @@ namespace BExIS.Modules.Ddm.UI.Controllers
                         string title = datasetVersion.Title;
                         if (string.IsNullOrEmpty(title)) title = "No Title available.";
 
-                        string emailDescionMaker = request.Decisions.FirstOrDefault().DecisionMaker.Email;
+                        string emailDescionMaker = request.Decisions.OrderBy(d => d.Id).FirstOrDefault().DecisionMaker.Email;
                         string applicant = getPartyNameOrDefault();
 
                         // collect all users with the configured party relationship to the dataset (e.g. data creators) to inform them
