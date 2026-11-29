@@ -320,7 +320,19 @@ namespace BExIS.Modules.Dcm.UI.Controllers
                                 Count_UserIsDone_False_IsApproved_True = temp.FilteredEntries
                                     .Count(e => !e.UserIsDone && e.IsApproved),
                                 Count_UserIsDone_False_IsApproved_False = temp.FilteredEntries
-                                    .Count(e => !e.UserIsDone && !e.IsApproved)
+                                    .Count(e => !e.UserIsDone && !e.IsApproved),
+                                HasRelease = versionGroup.Any(v => v.Tag != null && v.Tag.Final),
+                                IsLatestReleased = versionGroup
+                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
+                                    .OrderByDescending(v => v.Timestamp)
+                                    .Select(v => v.Tag != null && v.Tag.Final)
+                                    .FirstOrDefault(),
+                                IsPublic = versionGroup
+                                    .Where(v => v.Status == DatasetVersionStatus.CheckedIn)
+                                    .OrderByDescending(v => v.Timestamp)
+                                    .Select(v => v.PublicAccess)
+                                    .FirstOrDefault(),
+                                HasPublicVersion = versionGroup.Any(v => v.PublicAccess)
                             };
 
                 var curationLabels = GetCurationLabels();

@@ -5,6 +5,8 @@
 	import TableLabelCell from './table/TableLabelCell.svelte';
 	import TableStatusFilter from './table/TableStatusFilter.svelte';
 	import TableOptions from './table/TableOptions.svelte';
+	import TableReleaseBadge from './table/TableReleaseBadge.svelte';
+	import TablePublicBadge from './table/TablePublicBadge.svelte';
 	import { goto } from '$app/navigation';
 	import SpinnerOverlay from '$lib/components/SpinnerOverlay.svelte';
 	import { overviewStore } from '$lib/stores/CurationOverviewStore';
@@ -38,6 +40,10 @@
 		progress_3: number; // Approved Entries
 		lastChangeDatetime_User: Date | undefined;
 		lastChangeDatetime_Curator: Date | undefined;
+		hasRelease: boolean;
+		isLatestReleased: boolean;
+		isPublic: boolean;
+		hasPublicVersion: boolean;
 	};
 
 	const curationDetailsPartial = writable<tableDetails[]>([]);
@@ -67,7 +73,11 @@
 					: undefined,
 				lastChangeDatetime_Curator: c.lastChangeDatetime_Curator
 					? new Date(c.lastChangeDatetime_Curator)
-					: undefined
+					: undefined,
+				hasRelease: c.hasRelease,
+				isLatestReleased: c.isLatestReleased,
+				isPublic: c.isPublic,
+				hasPublicVersion: c.hasPublicVersion
 			}))
 		)
 	);
@@ -146,6 +156,30 @@
 			lastChangeDatetime_Curator: {
 				header: 'Last Curator Change',
 				instructions: dateInstructions
+			},
+			hasRelease: {
+				header: 'Release',
+				fixedWidth: 90,
+				disableFiltering: true,
+				instructions: {
+					renderComponent: TableReleaseBadge as any,
+					toStringFn: (v: { hasRelease: boolean; isLatestReleased: boolean }) =>
+						v.isLatestReleased ? 'released' : v.hasRelease ? 'was released' : 'none',
+					toSortableValueFn: (v: { hasRelease: boolean; isLatestReleased: boolean }) =>
+						v.isLatestReleased ? 2 : v.hasRelease ? 1 : 0
+				}
+			},
+			isPublic: {
+				header: 'Public',
+				fixedWidth: 90,
+				disableFiltering: true,
+				instructions: {
+					renderComponent: TablePublicBadge as any,
+					toStringFn: (v: { isPublic: boolean; hasPublicVersion: boolean }) =>
+						v.isPublic ? 'public' : v.hasPublicVersion ? 'was public' : 'private',
+					toSortableValueFn: (v: { isPublic: boolean; hasPublicVersion: boolean }) =>
+						v.isPublic ? 2 : v.hasPublicVersion ? 1 : 0
+				}
 			},
 			optionsColumn: {}
 		}
