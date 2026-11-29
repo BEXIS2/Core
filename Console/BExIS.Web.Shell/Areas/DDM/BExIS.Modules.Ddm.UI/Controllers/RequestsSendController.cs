@@ -1,8 +1,10 @@
 ﻿using BExIS.App.Bootstrap.Helpers;
+using BExIS.Dlm.Entities.Data;
 using BExIS.Dlm.Entities.Party;
 using BExIS.Dlm.Services.Data;
 using BExIS.Dlm.Services.Party;
 using BExIS.Security.Entities.Subjects;
+using BExIS.Security.Services.Authorization;
 using BExIS.Security.Services.Objects;
 using BExIS.Security.Services.Requests;
 using BExIS.Security.Services.Subjects;
@@ -36,6 +38,14 @@ namespace BExIS.Modules.Ddm.UI.Controllers
 
                 long userId = user.Id;
                 long entityId = entityManager.Entities.Where(e => e.Name.ToLower().Equals("dataset")).First().Id;
+
+                // check if the dataset is public — if so, no request is needed
+                var entityPermissionManager = new EntityPermissionManager();
+                bool isPublic = entityPermissionManager.ExistsAsync(entityId, id).Result;
+                if (isPublic)
+                {
+                    return Json(new { error = "This dataset is public. No request is needed." }, JsonRequestBehavior.AllowGet);
+                }
 
                 if (!requestManager.Exists(userId, entityId, id) ||
                     !(requestManager.Exists(userId, entityId, id, Security.Entities.Requests.RequestStatus.Open)))
