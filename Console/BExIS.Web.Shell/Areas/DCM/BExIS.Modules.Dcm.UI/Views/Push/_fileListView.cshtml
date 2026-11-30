@@ -1,9 +1,9 @@
-﻿@model List<BExIS.IO.BasicFileInfo>
+﻿@model List<BEXIS2.IO.BasicFileInfo>
 
 <div id="FileList" class="bx-trunc-parent">
     <h4>Your Files</h4>
     <div class="filecontainer">
-        @foreach (BExIS.IO.BasicFileInfo x in Model)
+        @foreach (BEXIS2.IO.BasicFileInfo x in Model)
         {
         <p>@Html.ActionLink(" ", "Delete", "Push", new { area = "Dcm", name = @x.Name, path = @x.Uri }, new { @class = "bx-trash bx-function" })  @x.Name</p>
         }
