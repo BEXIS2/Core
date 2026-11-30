@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\BEXIS2.App.Model\BEXIS2.App.Model.csproj" />
     <ProjectReference Include="..\BEXIS2.App.MultiTenancy.Api\BEXIS2.App.MultiTenancy.Api.csproj" />
   </ItemGroup>
