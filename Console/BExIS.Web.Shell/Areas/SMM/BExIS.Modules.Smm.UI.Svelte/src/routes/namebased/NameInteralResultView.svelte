@@ -1,8 +1,17 @@
 
 <script lang="ts">
-	import type { SpeciesMatchingRow } from "$lib/types/types";
+	import type { AcceptNameSpeciesMatchingResult, SpeciesMatchingRow } from "$lib/types/types";
+	import { acceptNameMatch } from "./services";
+    import { matchingSelection } from '../../lib/stores/selectionStore';
+	import { notificationStore, notificationType } from "@bexis2/bexis2-core-ui";
 
     export let results: SpeciesMatchingRow[];
+    export let selectedRow: SpeciesMatchingRow;
+    let inputRow: SpeciesMatchingRow;
+
+    $: if (results) {
+        inputRow = selectedRow;
+    } 
 
     /**
      * Map taxonomic ranks to soft, distinctive color schemes
@@ -35,6 +44,55 @@
             return 'bg-sky-50 text-sky-700 border-sky-200';
         }
         return 'bg-slate-50 text-slate-600 border-slate-200';
+    }
+
+    async function acceptResult(i: number) {
+        if (!results) return;
+        if (results.length < i + 1) {
+            console.error(`Index: ${i} does not exist on results`);
+            return;
+        }
+
+        let acceptedResultRow: SpeciesMatchingRow = results[i];
+        let acceptedResult: AcceptNameSpeciesMatchingResult = buildAcceptedResult(acceptedResultRow);
+        const response = await acceptNameMatch($matchingSelection.datasetId, $matchingSelection.versionId, acceptedResult);
+
+        if (!response.success) {
+            console.error(response.error);
+        } else {
+            notificationStore.showNotification({
+                notificationType: notificationType.success,
+                message: `Succesfully saved your accepted Result!`
+            });
+        }
+    }
+
+    function buildAcceptedResult(resultRow: SpeciesMatchingRow): AcceptNameSpeciesMatchingResult {
+        let acceptedRow: AcceptNameSpeciesMatchingResult = {
+            postgres_id: selectedRow.postgres_id,
+            originalName: selectedRow.originalName,
+            editedName: selectedRow.editedName,
+            matchedName: resultRow.matchedName,
+            status: resultRow.status,
+            matchType: resultRow.matchType,
+            matchRank: resultRow.matchRank,
+            matchId: resultRow.matchId,
+            matchAuthorship: resultRow.matchAuthorship,
+            acceptedScientificName: resultRow.acceptedScientificName,
+            acceptedId: resultRow.acceptedId,
+            acceptedAuthorship: resultRow.acceptedAuthorship,
+            taxonKingdom: resultRow.taxonKingdom,
+            taxonPhylum: resultRow.taxonPhylum,
+            taxonClass: resultRow.taxonClass,
+            taxonOrder: resultRow.taxonOrder,
+            taxonFamily: resultRow.taxonFamily,
+            taxonGenus: resultRow.taxonGenus,
+            timestampMatch: resultRow.timeStampMatch,
+            matchSource: resultRow.matchSource,
+            matchSourceVersion: resultRow.matchSourceVersion,
+        };
+
+        return acceptedRow;
     }
 </script>
         
@@ -155,8 +213,6 @@
                                             </span>
                                             <span class="italic">{r.taxonKingdom}</span>
                                         </span>
-
-                                        <span class="text-slate-300 text-xs select-none">›</span>
                                     {/if}
                                 </div>
                             </div>
@@ -169,6 +225,15 @@
                                     {r.status.replace('_', ' ')}
                                 </span>
                             {/if}
+                        </td>
+
+                        <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                            <button 
+                                class="btn variant-outline-tertiary"
+                                title="Accept this result as a match for your original name."
+                            >
+                                Accept
+                            </button>
                         </td>
                     </tr>
                 {/each}

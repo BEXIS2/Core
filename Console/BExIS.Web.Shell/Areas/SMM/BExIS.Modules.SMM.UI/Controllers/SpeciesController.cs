@@ -40,6 +40,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web.Mvc;
+using System.Xml.Linq;
 using Vaiona.Persistence.Api;
 using Vaiona.Utils.Cfg;
 using Vaiona.Web.Mvc.Modularity;
@@ -753,16 +754,61 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
         [JsonNetFilter]
         [HttpPost]
-        public JsonResult AcceptNameMatch(long datasetId, long versionIt, MatchingResultRow resultRow)
+        public JsonResult AcceptNameMatch(long datasetId, long versionId, AcceptNameSpeciesMatchingResult acceptedRow)
         {
             if (datasetId <= 0) throw new ArgumentException("datasetId must be greater than 0");
-            if (versionIt <= 0) throw new ArgumentException("versionIt must be greater than 0");
-            if (resultRow == null) throw new ArgumentException("resultRow is null");
+            if (versionId <= 0) throw new ArgumentException("versionId must be greater than 0");
+            if (acceptedRow == null) throw new ArgumentException("acceptedRow is null");
             ResolveUserAndRights(datasetId);
 
-            // TODO: Implement logic to accept the name match and update the SpeciesMatchingResult accordingly.
+            var targetId = acceptedRow.Postgres_id;
+            if (targetId < 0) throw new ArgumentException("targetId must be a positive value");
 
-            return Json(new { success = true, id = datasetId });
+            // TODO: TEST THIS
+
+            using (var smrm = new SpeciesMatchingResultManager())
+            using (var uow = smrm.GetUnitOfWork())
+            {
+                try
+                {
+                    var repo = uow.GetRepository<SpeciesMatchingResult>();
+
+                    var targetRow = repo.Query().FirstOrDefault(r => r.Id == targetId && r.Dataset.Id == datasetId && r.DatasetVersionId == versionId) ?? throw new InvalidOperationException($"The selected ID: {targetId} does not exist");
+                    if (targetRow.ConfirmedByUser) throw new InvalidOperationException("The selected row already has a matching result");
+
+                    targetRow.EditedName = acceptedRow.EditedName;
+                    targetRow.MatchedName = acceptedRow.MatchedName;
+                    targetRow.Status = acceptedRow.Status;
+                    targetRow.MatchType = acceptedRow.MatchType;
+                    targetRow.MatchRank = acceptedRow.MatchRank;
+                    targetRow.MatchId = acceptedRow.MatchId;
+                    targetRow.MatchAuthorship = acceptedRow.MatchAuthorship;
+                    targetRow.AcceptedScientificName = acceptedRow.AcceptedScientificName;
+                    targetRow.AcceptedId = acceptedRow.AcceptedId;
+                    targetRow.AcceptedAuthorship = acceptedRow.AcceptedAuthorship;
+                    targetRow.TaxonKingdom = acceptedRow.TaxonKingdom;
+                    targetRow.TaxonPhylum = acceptedRow.TaxonPhylum;
+                    targetRow.TaxonClass = acceptedRow.TaxonClass;
+                    targetRow.TaxonOrder = acceptedRow.TaxonOrder;
+                    targetRow.TaxonFamily = acceptedRow.TaxonFamily;
+                    targetRow.TaxonGenus = acceptedRow.TaxonGenus;
+                    targetRow.TimestampMatch = acceptedRow.TimestampMatch;
+                    targetRow.MatchSource = acceptedRow.MatchSource;
+                    targetRow.MatchSourceVersion = acceptedRow.MatchSourceVersion;
+                    // Confirm match
+                    targetRow.ConfirmedByUser = true;
+                    // Name based = -1
+                    targetRow.StepId = -1;
+
+                    uow.Commit();
+
+                    return Json(new { success = true, id = datasetId });
+                } catch (Exception ex)
+                {
+                    uow.Ignore();
+                    return Json(new { success = false, id = datasetId });
+                }
+            }
         }
 
         [JsonNetFilter]

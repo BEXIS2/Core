@@ -8,13 +8,19 @@
 	import type { nameApiOption } from "./types";
 	import NameClbResultView from "./NameClbResultView.svelte";
 	import NameInteralResultView from "./NameInteralResultView.svelte";
+	import DataCleaningConfig from "$lib/components/DataCleaningConfig.svelte";
+    import { _cleanConfig, cleanName } from "$lib/helper/dataCleaning";
 
     let unmatchedRows: SpeciesMatchingRow[];
+    let lastIndex: number = -1;
     let currentIndex: number = 0;
     let selectedRow: SpeciesMatchingRow;
     let editedName: string;
     let results: NameMatchingResult | undefined;
     let selectedApiOption: nameApiOption;
+
+    let cleanConfig = _cleanConfig;
+    let processingDataCleaning: boolean = false;
 
     // if user already accepted the currently shown matching result
     let currentResultAccepted: boolean = false;
@@ -59,9 +65,10 @@
     // Change selected row on index or data change
     $: selectedRow = unmatchedRows?.[currentIndex];
 
-    // Change editedName when selectedRow changes
-    $: if (selectedRow) {
-        editedName = selectedRow.editedName || selectedRow.originalName || "";
+    // Runs when selectedRow changes
+    $: if (selectedRow && currentIndex != lastIndex) {
+        lastIndex = currentIndex;
+        toggleDataCleaning();
         selectedRow.status = "TEST STATUS";
         selectedRow.authorship = "TEST AUTHOR";
         selectedRow.code = "TEST BOTANICAL CODE";
@@ -85,6 +92,25 @@
             results = undefined;
             currentIndex--;
         }
+    }
+
+    async function toggleDataCleaning() {
+        if (!selectedRow) {
+            return;
+        }
+
+        selectedRow.cleanedName = cleanName(selectedRow.originalName);
+        selectedRow.editedName = selectedRow.cleanedName;
+        editedName = selectedRow.cleanedName;
+    }
+
+    function onInputEditedName(e: Event) {
+        if (selectedRow) {
+            selectedRow.editedName = editedName;
+        }
+
+        console.log(`EditedName: ${editedName}`);
+        console.log(`selectedRow.editedName: ${selectedRow.editedName}`);
     }
 
     async function requestNameMatch() {
@@ -127,6 +153,11 @@
         return r as SpeciesMatchingRow[];
     }
 
+    // Example
+    // function parseAsCustomNameApiResult(r: NameMatchingResult | undefined): CustomApiNameMatchingResult {
+    //     return r as CustomApiNameMatchingResult;
+    // }
+
 </script>
 
 <Page 
@@ -140,12 +171,21 @@
 		<button class="btn variant-filled-primary cursor-default p-2 py-1 text-sm"><b>Version ID {$matchingSelection.versionId}</b></button>
 	</div>
 
-    <div class="text-3xl">Name based matching</div>
+    <h2 class="h2">Name based matching</h2>
+
+    <p>Select an API or match directly against BEXIS data. Apply data cleaning options. Edit your name in the text input field. The <b>Edited Name</b> is the input for the matching API.</p>
 
     {#await load()}
     <Spinner textCss="text-surface-800" label="Loading content and preparing visualization"/>
     {:then data}
-        <div class="w-full mx-auto p-4 font-sans">
+        <DataCleaningConfig 
+            bind:cleanConfig={cleanConfig}
+            bind:processingDataCleaning={processingDataCleaning}
+            toggleDataCleaning={toggleDataCleaning}
+        />
+
+        <div class="text-3xl">Input</div>
+        <div class="w-full mx-auto font-sans">
             {#if unmatchedRows.length === 0}
                 <!-- Empty State -->
                 <div class="bg-white rounded-2xl shadow-sm p-12 text-center text-gray-500 border border-gray-100">
@@ -212,7 +252,7 @@
                                 </div>
                                 <div>
                                 <span class="block text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">Edited Name</span>
-                                <span class="text-sm font-bold text-emerald-700 italic">{selectedRow.editedName || selectedRow.originalName || '—'}</span>
+                                <span class="text-sm font-bold text-emerald-700 italic">{selectedRow.editedName || '—'}</span>
                                 </div>
                             </div>
 
@@ -300,7 +340,7 @@
             
                         <p>Edited name which will be used for matching:</p>
                         
-                        <input type="text" id="editedName" class="input input-primary" bind:value={editedName} />
+                        <input type="text" id="editedName" class="input input-primary" bind:value={editedName} on:input={onInputEditedName} />
                         
                         <button class="btn variant-filled-success mt-2" on:click={requestNameMatch}>Match</button>
 

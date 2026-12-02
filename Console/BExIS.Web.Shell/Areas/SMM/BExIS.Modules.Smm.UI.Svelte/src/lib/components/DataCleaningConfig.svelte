@@ -32,7 +32,7 @@
 
 </script>
 
-<h2 class="h2">Data cleaning config</h2>
+<div class="text-3xl">Data cleaning config</div>
 <button class="btn variant-filled-error"
     disabled={processingDataCleaning}
     on:click|preventDefault={() => setAllToggles(false)}

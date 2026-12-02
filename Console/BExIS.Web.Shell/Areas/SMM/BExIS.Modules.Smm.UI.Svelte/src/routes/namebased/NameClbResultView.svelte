@@ -1,8 +1,15 @@
 
 <script lang="ts">
-	import type { ClbNameMatchingResult } from "./types";
+	import type { AcceptNameSpeciesMatchingResult, SpeciesMatchingRow } from "$lib/types/types";
+	import type { ClbNameMatchingResult, ClbNameUsage } from "./types";
 
     export let results: ClbNameMatchingResult;
+    export let selectedRow: SpeciesMatchingRow;
+    let inputRow: SpeciesMatchingRow;
+
+    $: if (results) {
+        inputRow = selectedRow;
+    } 
 
     /**
      * Map taxonomic ranks to soft, distinctive color schemes
@@ -35,6 +42,40 @@
             return 'bg-sky-50 text-sky-700 border-sky-200';
         }
         return 'bg-slate-50 text-slate-600 border-slate-200';
+    }
+
+    async function acceptResult(i: number) {
+        
+    }
+
+    function getTaxonRankFromClassification(resultRow: ClbNameUsage, targetRank: "kingdom"|"phylum"|"class"|"order"|"family"|"genus"): string {
+        const found = resultRow.classification.find(item => item.rank === targetRank);
+        return found?.name ?? "";
+    }
+
+    function buildAcceptedResult(resultRow: ClbNameUsage): AcceptNameSpeciesMatchingResult {
+        // @ts-expect-error (do not set fields we can not assign)
+        let acceptedRow: AcceptNameSpeciesMatchingResult = {
+            postgres_id: inputRow.postgres_id,
+            originalName: inputRow.originalName,
+            editedName: inputRow.editedName,
+            matchId: resultRow.id,
+            matchedName: resultRow.name,
+            matchAuthorship: resultRow.authorship,
+            matchRank: resultRow.rank,
+            matchType: "",
+            status: resultRow.status,
+            taxonKingdom: getTaxonRankFromClassification(resultRow, "kingdom"),
+            taxonPhylum: getTaxonRankFromClassification(resultRow, "phylum"),
+            taxonClass: getTaxonRankFromClassification(resultRow, "class"),
+            taxonOrder: getTaxonRankFromClassification(resultRow, "order"),
+            taxonFamily: getTaxonRankFromClassification(resultRow, "family"),
+            taxonGenus: getTaxonRankFromClassification(resultRow, "genus"),
+            // TODO:
+            // matchSource,
+        }
+
+        return acceptedRow;
     }
 </script>
 
@@ -131,6 +172,15 @@
                                 </span>
                             {/if}
                         </td>
+
+                        <td>
+                            <button 
+                                class="btn"
+                                on:click={() => acceptResult(0)}
+                            >
+
+                            </button>    
+                        </td>
                     </tr>
                     {/if}
                     {#if results.alternatives}
@@ -202,6 +252,11 @@
                                             {alt.status.replace('_', ' ')}
                                         </span>
                                     {/if}
+                                </td>
+
+                                
+                                <td>
+
                                 </td>
                             </tr>
                         {/each}

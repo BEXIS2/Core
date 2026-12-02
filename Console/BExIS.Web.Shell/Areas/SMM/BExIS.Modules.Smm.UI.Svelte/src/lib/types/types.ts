@@ -102,8 +102,32 @@ export type SpeciesMatchingRow = {
     timeStampMatch: string
 }
 
+export type AcceptNameSpeciesMatchingResult = {
+        postgres_id: number,
+        originalName: string,
+        editedName: string,
+        matchedName: string,
+        status: string,
+        matchType: string,
+        matchRank: string,
+        matchId: string,
+        matchAuthorship: string,
+        acceptedScientificName: string,
+        acceptedId: string,
+        acceptedAuthorship: string,
+        taxonKingdom: string,
+        taxonPhylum: string,
+        taxonClass: string,
+        taxonOrder: string,
+        taxonFamily: string,
+        taxonGenus: string,
+        timestampMatch: string,
+        matchSource: string,
+        matchSourceVersion: string,
+}
+
 // Subset of SpeciesMatchingRow
-// a lighter version into which we parse all file based matching results to
+// a lighter version into which we parse all matching results to
 export interface GenericMatchingResult {
     // custom ID (should always be SpeciesMatchingResult ID)
     original_ID: string,
