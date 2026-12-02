@@ -515,6 +515,12 @@ namespace BExIS.IO.Transform.Output
 
                             return IOUtility.ExportDateTimeString(value.ToString(), format, out dateTime);
                         }
+
+                    case DataTypeCode.Boolean:
+                        {
+                            return tmp;
+                        }
+
                     default: return tmp;
                 }
             }

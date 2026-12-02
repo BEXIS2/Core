@@ -1,4 +1,5 @@
-import { Api } from '@bexis2/bexis2-core-ui'; // get model for View page
+import { get } from 'svelte/store';
+import { Api, errorStore } from '@bexis2/bexis2-core-ui'; // get model for View page
 
 export const getView = async (id, version, tag) => {
 	try {
@@ -7,7 +8,7 @@ export const getView = async (id, version, tag) => {
 		return response;
 	} catch (error) {
 		console.error(error);
-		throw error;
+		throw get(errorStore);
 	}
 };
 
@@ -122,6 +123,27 @@ export const downloadZip = async (id, format, version = -1, withFilter = false, 
 		}
 	} catch (error) {
 		console.error(error);
+
+		// axios wraps HTTP error responses; extract the real message
+		let msg = 'Download failed.';
+		if (error?.response) {
+			// response is a blob because of responseType: 'blob'
+			if (error.response.data instanceof Blob) {
+				const text = await error.response.data.text();
+				try {
+					const json = JSON.parse(text);
+					msg = json.Message || json.message || json.error || text;
+				} catch {
+					msg = text || msg;
+				}
+			} else {
+				msg = error.response.data?.Message || error.response.data?.message || error.response.statusText || msg;
+			}
+		} else if (error?.message) {
+			msg = error.message;
+		}
+
+		throw new Error(msg);
 	}
 };
 

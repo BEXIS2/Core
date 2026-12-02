@@ -2,7 +2,7 @@
 	import { MappingComponentConfig } from '$lib/components/utils/metadata/models';
 	import { MultiSelect } from '@bexis2/bexis2-core-ui';
 	import { createEventDispatcher, onMount } from 'svelte';
-	import suite from '$lib/components/utils/metadata/simpleComponentSuite';
+	import suite from '$lib/components/utils/metadata/ComponentSuite';
 
 	import {
 		getByPath,
@@ -125,6 +125,9 @@
 						updateValue(childvalue, childPathWithIndex);
 
 						//console.log("🚀 ~ onUpdateParty ~ dispatch reload for path:", selectorValue)
+
+						dispatch('updated');
+		
 					});
 			}
 		}, 100);
@@ -143,6 +146,9 @@
 		}
 		// update validationstore
 		ValidationStoreSetSimpleTypeValid(_path, res.isValid(_path), errorMessage);
+
+
+
 	}
 
 	if (getIsRequiredBySchemaAndPath(path)) {
