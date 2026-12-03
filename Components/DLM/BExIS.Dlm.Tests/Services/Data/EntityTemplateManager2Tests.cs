@@ -39,6 +39,10 @@ namespace BExIS.Dlm.Tests.Services.Data
             // 1. NHibernate SessionFactory einmalig initialisieren (Beispiel)
             var connectionString = AppConfiguration.DefaultApplicationConnection.ConnectionString;
             var cfg = new Configuration();
+            string configFileName = string.Format(@"{0}.hibernate.cfg.xml", "PostgreSQL82Dialect");
+            string configFileFullPath = Path.Combine(AppConfiguration.WorkspaceGeneralRoot, "Db", "Settings", configFileName);
+            cfg.Configure(configFileFullPath);
+
             cfg.SetProperty(NHibernate.Cfg.Environment.ConnectionString, connectionString);
           
             string workspacepath = Path.Combine(AppConfiguration.WorkspaceRootPath, "Components");
@@ -46,7 +50,7 @@ namespace BExIS.Dlm.Tests.Services.Data
             DirectoryInfo mappingDirectory = new DirectoryInfo(workspacepath);
             cfg.AddDirectory(mappingDirectory);
 
-            ISessionFactory _sessionFactory = cfg.Configure().BuildSessionFactory();
+            ISessionFactory _sessionFactory = cfg.BuildSessionFactory();
             // 2. ISessionFactory als Singleton registrieren
             builder.RegisterInstance(_sessionFactory).As<ISessionFactory>().SingleInstance();
             // 3. ISession als "Per Lifetime Scope" binden (für Tests: Verwerfen am Scope-Ende inklusive)
