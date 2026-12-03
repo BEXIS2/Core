@@ -6,18 +6,18 @@
     <members>
         <member name="T:Resources.EditorLocalization">
             <summary>
-              Eine stark typisierte Ressourcenklasse zum Suchen von lokalisierten Zeichenfolgen usw.
+              Eine stark typisierte Ressourcenklasse zum Suchen nach lokalisierten Zeichenfolgen usw.
             </summary>
         </member>
         <member name="P:Resources.EditorLocalization.ResourceManager">
             <summary>
-              Gibt die von dieser Klasse verwendete zwischengespeicherte ResourceManager-Instanz zurück.
+              Gibt die zwischengespeicherte ResourceManager-Instanz zurück, die von dieser Klasse verwendet wird.
             </summary>
         </member>
         <member name="P:Resources.EditorLocalization.Culture">
             <summary>
-              Überschreibt die CurrentUICulture-Eigenschaft des aktuellen Threads für alle
-              Ressourcenlookups, die diese stark typisierte Ressourcenklasse verwenden.
+              Überschreibt die Eigenschaft "CurrentUICulture" des aktuellen Threads für alle
+              Ressourcensuchvorgänge, die diese stark typisierte Ressourcenklasse verwenden.
             </summary>
         </member>
         <member name="P:Resources.EditorLocalization.Bold">
@@ -207,18 +207,18 @@
         </member>
         <member name="T:Resources.GridLocalization">
             <summary>
-              Eine stark typisierte Ressourcenklasse zum Suchen von lokalisierten Zeichenfolgen usw.
+              Eine stark typisierte Ressourcenklasse zum Suchen nach lokalisierten Zeichenfolgen usw.
             </summary>
         </member>
         <member name="P:Resources.GridLocalization.ResourceManager">
             <summary>
-              Gibt die von dieser Klasse verwendete zwischengespeicherte ResourceManager-Instanz zurück.
+              Gibt die zwischengespeicherte ResourceManager-Instanz zurück, die von dieser Klasse verwendet wird.
             </summary>
         </member>
         <member name="P:Resources.GridLocalization.Culture">
             <summary>
-              Überschreibt die CurrentUICulture-Eigenschaft des aktuellen Threads für alle
-              Ressourcenlookups, die diese stark typisierte Ressourcenklasse verwenden.
+              Überschreibt die Eigenschaft "CurrentUICulture" des aktuellen Threads für alle
+              Ressourcensuchvorgänge, die diese stark typisierte Ressourcenklasse verwenden.
             </summary>
         </member>
         <member name="P:Resources.GridLocalization.AddNew">
