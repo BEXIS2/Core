@@ -75,6 +75,7 @@ namespace BExIS.Security.Services.Requests
                         var partyRelationship =
                             partyRelationshipRepository.Query(
                                     m => m.PartyRelationshipType.Title == ownerPartyRelationshipType && m.TargetParty.Id == dataset_party.Id)
+                                .OrderBy(m => m.Id)
                                 .FirstOrDefault();
 
                         if (partyRelationship != null)

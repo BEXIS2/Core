@@ -1,4 +1,6 @@
-﻿using BExIS.Modules.Smm.UI.Models;
+﻿using BExIS.Dim.Entities.Mappings;
+using BExIS.Modules.Smm.UI.Helpers.MatchingAPIs;
+using BExIS.Modules.Smm.UI.Models;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -14,221 +16,302 @@ namespace BExIS.Modules.Smm.UI.Helpers
 {
     public class ProgressHelper
     {
-        public const string MappingFilename = "header_mappings.json";
-        public const string MatchingFilename = "matching_progress.json";
-        public const string MatchedPrefix = "species_matched";
-        public const string UnmatchedPrefix = "species_unmatched";
+        public const string HeaderMappingsFilename = "header_mappings.json";
+        public const string MatchingProgressFilename = "matching_progress.json";
+        public const string ResultFilePrefix = "species_matched";
+        public const string InputFilePrefix = "species_unmatched";
         public const string MatchingFolderName = "Matching";
 
         public static MatchingProgressModel LoadMatchingProgress(long datasetId, long versionId)
         {
+            string directory = RequireMatchingDir(datasetId, versionId);
+            string filepath = Path.Combine(directory, MatchingProgressFilename);
+
+            if (!File.Exists(filepath))
+            {
+                throw new FileNotFoundException($"Matching progress file not found for datasetId {datasetId} and versionId {versionId}.");
+            }
+
             try
             {
-                string directory = GetVersionedMatchingPath(datasetId, versionId);
-                if (directory == null)
-                {
-                    Debug.WriteLine("LoadMatchingProgress: dataset directory does not exist.");
-                    return null;
-                }
-
-                string filepath = Path.Combine(directory, MatchingFilename);
-
-                if (!System.IO.File.Exists(filepath))
-                {
-                    Debug.WriteLine($"Matching Progress file not found: {filepath}");
-                    return null;
-                }
-
-                string content = System.IO.File.ReadAllText(filepath);
+                string content = File.ReadAllText(filepath);
                 if (string.IsNullOrWhiteSpace(content))
                 {
-                    Debug.WriteLine($"Matching progress file empty: {filepath}");
-                    return null;
+                    throw new InvalidOperationException($"Matching progress file is empty for datasetId {datasetId} and versionId {versionId}.");
                 }
 
-                var model = JsonConvert.DeserializeObject<MatchingProgressModel>(content);
-                return model;
+                return JsonConvert.DeserializeObject<MatchingProgressModel>(content);
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Debug.WriteLine("Failed to load matching progress: " + ex);
-                return null;
+                throw new InvalidOperationException($"Failed to deserialize matching progress file for datasetId {datasetId} and versionId {versionId}.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException($"Failed to read matching progress file for datasetId {datasetId} and versionId {versionId}.", ex);
             }
         }
-
 
         // Loads the header mappings JSON file for the given dataset id.
-        // Returns the deserialized HeaderMappingsModel or null when the file
-        // does not exist, is empty or cannot be parsed.
         public static HeaderMappingsModel LoadHeaderMappings(long datasetId, long versionId)
         {
+            string directory = RequireMatchingDir(datasetId, versionId);
+            string filepath = Path.Combine(directory, HeaderMappingsFilename);
+
+            if (!File.Exists(filepath))
+            {
+                throw new FileNotFoundException($"Header Mappings file not found for datasetId {datasetId} and versionId {versionId}.");
+            }
+
             try
             {
-                string directory = GetVersionedMatchingPath(datasetId, versionId);
-                if (directory == null)
-                {
-                    Debug.WriteLine("LoadHeaderMappings: dataset directory does not exist.");
-                    return null;
-                }
-
-                string filepath = Path.Combine(directory, MappingFilename);
-
-                if (!System.IO.File.Exists(filepath))
-                {
-                    Debug.WriteLine($"Header mappings file not found: {filepath}");
-                    return null;
-                }
-
-                string content = System.IO.File.ReadAllText(filepath);
+                string content = File.ReadAllText(filepath);
                 if (string.IsNullOrWhiteSpace(content))
                 {
-                    Debug.WriteLine($"Header mappings file empty: {filepath}");
-                    return null;
+                    throw new InvalidOperationException($"Header mappings file is empty for datasetId {datasetId} and versionId {versionId}.");
                 }
 
-                var model = JsonConvert.DeserializeObject<HeaderMappingsModel>(content);
-                return model;
+                return JsonConvert.DeserializeObject<HeaderMappingsModel>(content);
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Debug.WriteLine("Failed to load header mappings: " + ex);
-                return null;
+                throw new InvalidOperationException($"Failed to deserialize header mappings file for datasetId {datasetId} and versionId {versionId}.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException($"Failed to read header mappings file for datasetId {datasetId} and versionId {versionId}.", ex);
             }
         }
 
-        public static bool CreateMatchingFolder(long datasetId, long versionId)
+        // Creates the matching folder structure for a given dataset and version. /Datasets/{datasetId}/Matching/{versionId}/
+        public static void EnsureMatchingFolderExists(long datasetId, long versionId)
         {
+            string targetPath = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
+            string parentPath = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString());
+
+            if (!Directory.Exists(parentPath))
+            {
+                throw new DirectoryNotFoundException($"CreateMatchingFolder: dataset directory does not exist for datasetId {datasetId} and versionId {versionId}.");
+            }
+
+            if (Directory.Exists(targetPath))
+            {
+                return;
+            }
+
             try
             {
-                string subdirectory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString());
-                if (!Directory.Exists(subdirectory))
-                {
-                    Debug.WriteLine("CreateMatchingFolder: dataset directory does not exist: " + subdirectory);
-                    return false;
-                }
+                Directory.CreateDirectory(targetPath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException($"Failed to create folder structure at path '{targetPath}'. Check permissions or disk access.", ex);
+            }
+        }
 
-                string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
-                if (!Directory.Exists(directory))
+        // Creates a Matching progress json file with an empty Steps list.
+        public static void CreateMatchingProgressFile(long datasetId, long versionId, int numRowsGlobal)
+        {
+            EnsureMatchingFolderExists(datasetId, versionId);
+            string directory = RequireMatchingDir(datasetId, versionId);
+            string filepath = Path.Combine(directory, MatchingProgressFilename);
+            var model = new MatchingProgressModel
+            {
+                DatasetId = datasetId,
+                NumRowsGlobal = numRowsGlobal,
+                Steps = new List<StepEntry>()
+            };
+
+            try
+            {
+                string json = JsonConvert.SerializeObject(model, Formatting.Indented);
+                File.WriteAllText(filepath, json);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException($"Failed to serialize matching progress data for Dataset {datasetId}.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException($"I/O error while writing matching progress file at '{filepath}'.", ex);
+            }
+        }
+
+        public static void AddStep(long datasetId, long versionId, int id, int numRows, string inputFileName, string apiIdentifier)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+
+            matchingProgress.AddStep(id, numRows, inputFileName, apiIdentifier);
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void AddResultFile(long datasetId, long versionId, int stepId, string resultFileName)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.ResultFileName = resultFileName;
+                matchingProgress.UpdateStep(s);
+            }
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void RemoveLastStep(long datasetId, long versionId, int stepId)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+
+            if (matchingProgress == null || matchingProgress.Steps == null || matchingProgress.Steps.Count == 0)
+            {
+                throw new InvalidOperationException($"The step {stepId} you were trying to delete does not exist.");
+            }
+
+            var latestInModel = matchingProgress.GetLatestStep();
+            if (latestInModel == null || latestInModel.Id != stepId)
+            {
+                // throw to abort the save and signal to caller
+                throw new InvalidOperationException("Only the latest step can be deleted.");
+            }
+
+            if (!string.IsNullOrEmpty(latestInModel.ResultFileName) || !string.IsNullOrEmpty(latestInModel.JobKey) || !string.IsNullOrEmpty(latestInModel.DownloadLink))
+            {
+                throw new InvalidOperationException($"The selected step {stepId} has associated results and thus can not be deleted.");
+            }
+
+            // find index and remove exactly one element
+            int idx = matchingProgress.Steps.FindIndex(s => s.Id == stepId);
+            if (idx < 0)
+            {
+                throw new KeyNotFoundException("Step not found in matching progress.");
+            }
+
+            matchingProgress.Steps.RemoveAt(idx);
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void UpdateStep(long datasetId, long versionId, int stepId, string downloadLink, string jobKey, string matchSource, string matchSourceVersion, string apiIdentifier, IApiOptions apiOptions, DateTime timeStamp)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                if (!string.IsNullOrEmpty(downloadLink)) s.DownloadLink = downloadLink;
+                if (!string.IsNullOrEmpty(jobKey)) s.JobKey = jobKey;
+                if (!string.IsNullOrEmpty(matchSource)) s.MatchSource = matchSource;
+                if (!string.IsNullOrEmpty(matchSourceVersion)) s.MatchSourceVersion = matchSourceVersion;
+                if (apiOptions != null) s.SetTypedApiOptions(apiOptions);
+                s.ApiIdentifier = apiIdentifier;
+                s.TimeStamp = timeStamp;
+                matchingProgress.UpdateStep(s);
+            }
+
+            SaveMatchingProgress(datasetId, versionId, matchingProgress);
+        }
+
+        public static void UpdateStepJobStatus(long datasetId, long versionId, int stepId, MatchingJobStatus jobStatus)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.JobStatus = jobStatus.ToString();
+                matchingProgress.UpdateStep(s);
+                SaveMatchingProgress(datasetId, versionId, matchingProgress);
+            }
+        }
+
+        public static void MarkStepFinished(long datasetId, long versionId, int stepId)
+        {
+            var matchingProgress = LoadMatchingProgress(datasetId, versionId);
+            var s = matchingProgress.GetStepById(stepId);
+            if (s != null)
+            {
+                s.FinishedReview = true;
+                matchingProgress.UpdateStep(s);
+                SaveMatchingProgress(datasetId, versionId, matchingProgress);
+            }
+        }
+
+        public static void SaveMatchingProgress(long datasetId, long versionId, MatchingProgressModel model)
+        {
+            string directory = RequireMatchingDir(datasetId, versionId);
+            string filepath = Path.Combine(directory, MatchingProgressFilename);
+
+            // serialize
+            string json;
+            try
+            {
+                json = JsonConvert.SerializeObject(model, Formatting.Indented);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException($"Failed to serialize matching progress data for Dataset {model.DatasetId}.", ex);
+            }
+
+            // write atomically
+            try
+            {
+                // write to temp file in same directory
+                string temp = filepath + ".tmp";
+                File.WriteAllText(temp, json, Encoding.UTF8);
+
+                if (File.Exists(filepath))
                 {
-                    Directory.CreateDirectory(directory);
+                    // create a timestamped backup
+                    string backup = filepath + ".bak";
+                    File.Replace(temp, filepath, backup);
                 }
                 else
                 {
-                    Debug.WriteLine("Matching folder already exists: " + directory);
+                    // move into place
+                    File.Move(temp, filepath);
                 }
-                return true;
+
+                // success
+                return;
             }
-            catch (Exception ex)
+            catch (IOException ex)
             {
-                Debug.WriteLine("Failed to create matching folder: " + ex);
-                return false;
+                throw new IOException(ex.Message);
             }
         }
 
-        // Creates a matching_progress.json file for the given dataset with an empty Steps list.
-        // Returns true when the file was created successfully, false on error.
-        public static bool CreateMatchingProgressFile(long datasetId, long versionId, int numRowsGlobal)
-        {
-            try
-            {
-                string directory = GetVersionedMatchingPath(datasetId, versionId);
-
-                if (directory == null)
-                {
-                    Debug.WriteLine("CreateMatchingProgressFile: dataset directory does not exist.");
-                    return false;
-                }
-
-                string filepath = Path.Combine(directory, MatchingFilename);
-
-                var model = new MatchingProgressModel
-                {
-                    DatasetId = datasetId,
-                    NumRowsGlobal = numRowsGlobal,
-                    Steps = new List<StepEntry>()
-                };
-
-                string json = JsonConvert.SerializeObject(model, Formatting.Indented);
-                System.IO.File.WriteAllText(filepath, json);
-
-                Debug.WriteLine("Created matching progress file: " + filepath);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine("Failed to create matching progress file: " + ex);
-                return false;
-            }
-        }
-
-        public static bool CreateHeaderMappingsFile(HeaderMappingsModel data, long datasetId, long versionId, out string errorMessage)
+        public static void CreateHeaderMappingsFile(HeaderMappingsModel data, long datasetId, long versionId)
         {
             foreach (var entry in data.Mappings)
             {
                 if (!MappingValidator.IsValid(entry.HeaderMapping))
                 {
-                    errorMessage = "The selected HeaderMapping " + entry.HeaderMapping + " does not exist.";
-                    return false;
+                    throw new InvalidDataException("Given HeaderMapping is invalid: " + entry.HeaderMapping);
                 }
             }
 
-            string directory = GetVersionedMatchingPath(datasetId, versionId);
-            string filepath = Path.Combine(directory, MappingFilename);
-
-            if (directory == null)
-            {
-                errorMessage = "The dataset folder with id " + datasetId + " does not exist.";
-                return false;
-            }
-            else
-            {
-                System.IO.File.WriteAllText(filepath, JsonConvert.SerializeObject(data));
-                errorMessage = null;
-                return true;
-            }
-        }
-
-        // Persist the provided MatchingProgressModel to the dataset's matching_progress.json file.
-        // This method will overwrite the file regardless of whether it already exists.
-        // Returns true on success, false on failure.
-        public static bool SaveMatchingProgress(MatchingProgressModel model, long datasetId, long versionId)
-        {
-            if (model == null)
-            {
-                Debug.WriteLine("SaveMatchingProgress: model is null.");
-                return false;
-            }
+            EnsureMatchingFolderExists(datasetId, versionId);
+            string directory = RequireMatchingDir(datasetId, versionId);
+            string filepath = Path.Combine(directory, HeaderMappingsFilename);
 
             try
             {
-                string directory = GetVersionedMatchingPath(datasetId, versionId);
-
-                if (directory == null)
-                {
-                    Debug.WriteLine("SaveMatchingProgress: dataset directory does not exist.");
-                    return false;
-                }
-
-                string filepath = Path.Combine(directory, MatchingFilename);
-
-                string json = JsonConvert.SerializeObject(model, Formatting.Indented);
-
-                // Overwrite the file (or create it if missing)
-                System.IO.File.WriteAllText(filepath, json, Encoding.UTF8);
-
-                Debug.WriteLine("Saved matching progress file: " + filepath);
-                return true;
+                string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+                File.WriteAllText(filepath, json);
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Debug.WriteLine("Failed to save matching progress: " + ex);
-                return false;
+                throw new InvalidOperationException($"Failed to serialize header mappings data for Dataset {datasetId}.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException($"I/O error while writing header mappings file at '{filepath}'.", ex);
             }
         }
 
         public static string GenMatchingFileName(bool matched, long datasetId, int suffixId, bool withFileEnding = true)
         {
-            string prefix = matched ? MatchedPrefix : UnmatchedPrefix;
+            string prefix = matched ? ResultFilePrefix : InputFilePrefix;
             if (withFileEnding)
             {
                 return $"{prefix}_{datasetId}_{suffixId}.csv";
@@ -239,57 +322,57 @@ namespace BExIS.Modules.Smm.UI.Helpers
             }
         }
 
-        public static string GetMatchedFilepath(long datasetId, long versionId, int stepId, bool exists = true)
+        public static string GetMatchingResultFilepath(long datasetId, long versionId, int stepId, bool mustExist = true)
         {
-            string directory = GetVersionedMatchingPath(datasetId, versionId);
-            if (directory == null) {
-                return null;
+            string directory = GetMatchingDir(datasetId, versionId);
+            if (directory == null)
+            {
+                    return null;
             }
 
             string filename = GenMatchingFileName(true, datasetId, stepId);
             string filepath = Path.Combine(directory, filename);
-            if (System.IO.File.Exists(filepath))
-            {
-                return filepath;
-            }
-            else
-            {
-                if (exists)
-                {
-                    return null;
-                } else
-                {
-                    return filepath;
-                }
-            }
 
-        }
-
-        public static string GetVersionedMatchingPath(long datasetId, long versionId)
-        {
-            string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
-            if (Directory.Exists(directory))
-            {
-                return directory;
-            }
-            else
+            if (mustExist && !File.Exists(filepath))
             {
                 return null;
             }
+            else
+            {
+                return filepath;
+            }
+        }
+
+        // Returns ../Datasets/{datasetId}/Matching/{versionId}/ or null if the folder does not exist
+        public static string GetMatchingDir(long datasetId, long versionId)
+        {
+            string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
+            return Directory.Exists(directory) ? directory : null;
+        }
+
+        // Returns ../Datasets/{datasetId}/Matching/{versionId}/ or throws DirectoryNotFoundException if the folder does not exist
+        private static string RequireMatchingDir(long datasetId, long versionId)
+        {
+            string directory = GetMatchingDir(datasetId, versionId);
+            if (directory == null)
+            {
+                throw new DirectoryNotFoundException($"Matching directory does not exist for datasetId {datasetId} and versionId {versionId}.");
+            }
+            return directory;
         }
 
         public static bool HasMatchingProgress(long datasetId, long versionId)
         {
             string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
-            string filepath = Path.Combine(directory, MatchingFilename);
-            return System.IO.File.Exists(filepath);
+            string filepath = Path.Combine(directory, MatchingProgressFilename);
+            return File.Exists(filepath);
         }
 
         public static bool HasHeaderMappings(long datasetId, long versionId)
         {
             string directory = Path.Combine(AppConfiguration.DataPath, "Datasets", datasetId.ToString(), MatchingFolderName, versionId.ToString());
-            string filepath = Path.Combine(directory, MappingFilename);
-            return System.IO.File.Exists(filepath);
+            string filepath = Path.Combine(directory, HeaderMappingsFilename);
+            return File.Exists(filepath);
         }
     }
 }

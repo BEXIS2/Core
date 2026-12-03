@@ -43,9 +43,17 @@ namespace BExIS.Modules.Ddm.UI.Controllers
             var use_tags = (bool)moduleSettings.GetValueByKey("use_tags");
             bool hasReleasedTag = false;
 
+            var enumAction = (IndexingAction)Enum.Parse(typeof(IndexingAction), actionType);
+
             if (id == 0)
             {
                 provider?.Reload();
+            }
+            else if (enumAction == IndexingAction.DELETE)
+            {
+                // DELETE should always execute regardless of tag settings,
+                // because the dataset no longer exists and the tag check would fail
+                provider?.UpdateSingleDatasetIndex(id, enumAction, use_tags);
             }
             else
             {
@@ -54,7 +62,6 @@ namespace BExIS.Modules.Ddm.UI.Controllers
                     hasReleasedTag = datasetManager.hasDatasetReleasedTag(id);
                     if (use_tags == false || (use_tags && hasReleasedTag))// not tags are used or dataset has released tag 
                     {
-                        var enumAction = (IndexingAction)Enum.Parse(typeof(IndexingAction), actionType);
                         provider?.UpdateSingleDatasetIndex(id, enumAction, use_tags);
                     }
                 }

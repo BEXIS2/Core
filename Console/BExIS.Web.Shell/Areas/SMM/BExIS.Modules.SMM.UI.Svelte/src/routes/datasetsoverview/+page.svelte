@@ -2,8 +2,8 @@
     import Fa from 'svelte-fa';
 	import { ErrorMessage, Page, pageContentLayoutType, positionType, Spinner, type TableConfig } from "@bexis2/bexis2-core-ui";
     import { onMount } from "svelte";
-    import { loadBasicDatasetInfo } from "./services";
-    import { type BasicDatasetInfo, type DisplayDatasetVersion } from "./data";
+    import { loadSpeciesDatasetsInfo } from "./services";
+    import { type SpeciesDatasetsInfo, type DisplayDatasetVersion } from "./data";
     import { datasetsStore } from "./data";
 	import { Table } from '@bexis2/bexis2-core-ui';
     import ResultTableOptions from "./ResultTableOptions.svelte";
@@ -14,13 +14,19 @@
 	import { goto } from '$app/navigation';
 
 	const modalStore = getModalStore()
-    let datasetInfo: BasicDatasetInfo[];
+    let datasetInfo: SpeciesDatasetsInfo[];
     let displayDatasetInfo: DisplayDatasetVersion[] = [];
 
     async function load() {
-        var responseData: BasicDatasetInfo[] = await loadBasicDatasetInfo();
+        const response = await loadSpeciesDatasetsInfo();
+        if (!response.success) {
+            throw response.error;
+        }
+
+        var responseData: SpeciesDatasetsInfo[] = response.data;
+
         console.log(responseData);
-        var filteredData: BasicDatasetInfo[] = responseData.filter(item => 
+        var filteredData: SpeciesDatasetsInfo[] = responseData.filter(item => 
             item.isTabular === true && item.metadataComplete === true
         );
 
@@ -134,6 +140,8 @@
         <div class="flex items-center justify-center">
             <Table config={tableConfig} on:action={tableActions}/>
         </div>
+    {:catch error}
+        <p>We encountered an error while loading the overview for your datasets: {error.message}</p>
     {/await}
 
     <div class="h-80"></div>

@@ -1,9 +1,7 @@
 import { writable } from 'svelte/store';
-import { get } from 'svelte/store';
-import type { StepEntry } from '$lib/types/types';
-
-let matchingJobRows: StepEntry[] = [
+import type { StepEntryRow } from './types';
+let matchingJobRows: StepEntryRow[] = [
 
 ]
 
-export let matchingJobStore = writable<StepEntry[]>(matchingJobRows);
+export let matchingJobStore = writable<StepEntryRow[]>(matchingJobRows);

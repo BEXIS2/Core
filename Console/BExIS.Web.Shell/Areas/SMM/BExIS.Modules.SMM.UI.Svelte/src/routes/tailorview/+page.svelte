@@ -1,9 +1,9 @@
 <script lang="ts">
     import { Page, pageContentLayoutType, Spinner, Table, ClientDB, type TableConfig } from "@bexis2/bexis2-core-ui";
 	import { Modal, getModalStore } from '@skeletonlabs/skeleton';
-    import { SlideToggle } from "@skeletonlabs/skeleton";
     import { loadResult } from "./services";
-    import { tailorEditStore, tailorOnlyEditsStore, cleanConfig, cleanName } from "./data";
+    import { tailorEditStore, tailorOnlyEditsStore } from "./data";
+    import { _cleanConfig, cleanName } from "$lib/helper/dataCleaning";
     import { matchingSelection } from '../../lib/stores/selectionStore';
     import { writable } from "svelte/store";
     import { type SpeciesMatchingRow } from "$lib/types/types";
@@ -14,6 +14,8 @@
 	import EditSubmitModal from "./EditSubmitModal.svelte";
     import { faPen, faMousePointer } from "@fortawesome/free-solid-svg-icons";
     import Fa from 'svelte-fa';
+	import ContinueWithoutSavingModal from "./ContinueWithoutSavingModal.svelte";
+	import DataCleaningConfig from "$lib/components/DataCleaningConfig.svelte";
 
 	const modalStore = getModalStore();
 
@@ -21,6 +23,9 @@
     let totalCount: number = 1000;
     let confirmedCount: number = 0;
     let percentage: number = totalCount > 0 ? (confirmedCount / totalCount) * 100 : 0;
+
+    let cleanConfig = _cleanConfig;
+    let processingDataCleaning: boolean = false;
 
     let tableInDOM: boolean = true;
 
@@ -76,8 +81,12 @@
     }
 
     async function load() {
-        let responseData = await loadResult($matchingSelection.datasetId, $matchingSelection.versionId);
-        const filteredData = formatResponseData(responseData);
+        let response = await loadResult($matchingSelection.datasetId, $matchingSelection.versionId);
+        if (!response.success) {
+            throw response.error;
+        }
+
+        const filteredData = formatResponseData(response.data);
 
         initializeTableData(filteredData);
         refreshProgressBarVariables(filteredData);
@@ -222,6 +231,7 @@
     }
 
     async function toggleDataCleaning() {
+        processingDataCleaning = true;
         const db = getDB();
         let records = await db.getAll();
 
@@ -240,6 +250,7 @@
         } else {
             refreshTrigger.update((n) => n + 1);
         }
+        processingDataCleaning = false;
     }
 
     /**
@@ -282,6 +293,20 @@
             title: `Submitting user changes`,
             component: {
                 ref: EditSubmitModal,
+                props: { changedRows: rowChangesToSubmit }
+            }
+        });
+    }
+
+    async function withoutSaving() {
+        const db = getDB();
+        const records = await db.getAll();
+        rowChangesToSubmit = getChangedTailorRows(records);
+        modalStore.trigger({
+            type: 'component',
+            title: `Continue without saving`,
+            component: {
+                ref: ContinueWithoutSavingModal,
                 props: { changedRows: rowChangesToSubmit }
             }
         });
@@ -550,34 +575,20 @@
         Hover the Data cleaning options and Global actions <Fa class="px-2" icon={faMousePointer} />, to get an explanation for what they are doing.
     </div>
     <div class="flex">
-        Click the pencil icon <Fa class="px-2" icon={faPen} /> to edit individual names (if empty, the cleaned name property is used for matching or if empty as well, the original name).
+        Click the pencil icon <Fa class="px-2" icon={faPen} /> to edit individual names. Matching uses your manual edit if available, falling back to the cleaned name (if saved), then the original name.
     </div>
     <div>
-        When you're done here, be sure to SUBMIT the changes for them to take effect!
+        When you're done here, be sure to <b>save the changes</b> for them to take effect!
     </div>
 
     {#await load()}
         <Spinner textCss="text-surface-800" label="Loading content and preparing visualization"/>
     {:then data} 
-        <h2 class="h2">Data cleaning config</h2>
-        <button class="btn variant-filled-error"
-            on:click|preventDefault={() => setAllToggles(false)}
-        >
-            Toggle all off
-        </button>
-        
-        <button class="btn variant-filled-success"
-            on:click|preventDefault={() => setAllToggles(true)}
-        >
-            Toggle all on
-        </button>
-        <div class="grid grid-cols-3 gap-x-14 gap-y-1">
-            {#each Object.entries(cleanConfig) as [key, conf]}
-            <div>
-                <span class="flex items-center gap-x-2"><SlideToggle name={"label"} bind:checked={conf.apply} on:change={toggleDataCleaning}></SlideToggle> {key}</span>
-            </div>
-            {/each}
-        </div>
+        <DataCleaningConfig 
+            bind:cleanConfig={cleanConfig}
+            bind:processingDataCleaning={processingDataCleaning}
+            toggleDataCleaning={toggleDataCleaning}
+        />
 
         <h2 class="h2">Global Actions</h2>
         <button class="btn variant-filled-primary">Match all internal</button>
@@ -624,8 +635,9 @@
 
     </div>
 
-    <div class="flex justify-center items-center">
-        <button class="btn variant-filled-secondary" on:click|preventDefault={prepareForSubmit}>SUBMIT</button>
+    <div class="flex justify-center items-center gap-x-2">
+        <button class="btn variant-filled-success" title="Saves changes from your edits and data cleaning. The changed scientific names will be used for matching." disabled={processingDataCleaning} on:click|preventDefault={prepareForSubmit}>Save changes</button>
+        <button class="btn variant-filled-secondary" title="Redirects you to the overview for this dataset without saving changes." disabled={processingDataCleaning} on:click|preventDefault={withoutSaving}>Continue without saving</button>
     </div>
 
     <div class="h-80"></div>

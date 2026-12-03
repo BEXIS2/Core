@@ -8,7 +8,7 @@
     import { resultStore, acceptedStore, mismatchStore, doneStore } from "./data";
 	import ResultTableOptions from "./ResultTableOptions.svelte";
 	import { Modal, getModalStore } from '@skeletonlabs/skeleton';
-	import { onMount } from "svelte";
+	import { onDestroy, onMount } from "svelte";
 	import Fa from 'svelte-fa';
     import { writable } from "svelte/store";
 	import { faAngleDown } from '@fortawesome/free-solid-svg-icons';
@@ -35,7 +35,8 @@
 	let submittingEntries: boolean = false;
 
 	// TODO: - use for error handling and display
-	let criticalError: boolean = false;
+	let filePreparationError: boolean = false;
+	let filePreparationErrorMessage: string = "";
 
 	let resultColumns: Columns = {
 		original_ID: {
@@ -181,7 +182,7 @@
     async function load(): Promise<GenericMatchingResult[]> {
         var response = await loadMatchingResult($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
         if (!response.success) {
-            throw new Error(response.error);
+            throw response.error;
         } else {
             console.log(response.data);
 			acceptableMatchTypes = new Set(response.data.acceptableMatchTypes);
@@ -350,25 +351,21 @@
 	}
 
 	/**
-	 * Requests file status for the currently selected result file.
-	 */
-	async function loadFileStatus(): Promise<MatchingFileStatus> {
-		var response = await loadMatchingFileStatus($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
-		if (!response.success) {
-			throw new Error(response.error);
-		} else {
-			console.log(response.data);
-			return response.data.data;
-		}
-	}
-
-	/**
 	 * Starts polling for file periodically until it's ready or some fail state is reached.
 	 */
 	async function startPollingFile(): Promise<void> {
 		stopPolling();
-
-		const isFileReady: boolean = await checkFileReady();
+		
+		var response = await loadMatchingFileStatus($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+		
+		if (!response.success) {
+			stopPolling();
+			filePreparationError = true;
+			filePreparationErrorMessage = response.error.message;
+			return;
+		}
+		
+		const isFileReady: boolean = response.data.data.fileExists;
 
 		if (isFileReady) {
 			resultFileExists = true;
@@ -376,24 +373,22 @@
 		}
 
 		pollInterval = window.setInterval(async () => {
-			const isFileReady: boolean = await checkFileReady();
-			// TODO: - define fail state and max polling iteration
+			var response = await loadMatchingFileStatus($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+		
+			if (!response.success) {
+				stopPolling();
+				filePreparationError = true;
+				filePreparationErrorMessage = response.error.message;
+				return;
+			}
+
+			const isFileReady: boolean = response.data.data.fileExists;
 
 			if (isFileReady) {
 				stopPolling();
 				resultFileExists = true;
 			}
 		}, 3000);
-	}
-
-	/**
-	 * Requests result file status and returns if the result file already exists.
-	 */
-	async function checkFileReady(): Promise<boolean> {
-		const status = await loadFileStatus();
-		resultFileStatus = status;
-
-		return status.fileExists;
 	}
 
 	/**
@@ -410,40 +405,49 @@
 	 * On mount, check for file status and if necessary start result file download and polling for file.
 	*/
 	onMount(async () => {
-		const status = await loadFileStatus();
+		var response = await loadMatchingFileStatus($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
+		
+		if (!response.success) {
+			stopPolling();
+			filePreparationError = true;
+			filePreparationErrorMessage = response.error.message;
+			return;
+		}
+
+		let status = response.data.data;
 		resultFileStatus = status;
 		resultFileExists = resultFileStatus.fileExists;
 		
 		if (!status.fileExists) {
 			// Result file does not exist
-			if (status.downloadLinkPresent && status.jobKeyPresent && !status.markerStale) {
+			if (status.step.downloadLink != "" && status.step.jobKey != "" && !status.markerStale && status.jobStatus != "Failed") {
 				// file can in theory be downloaded or is still downloading
 				if (!status.markerExists) {
 					// request file download and poll for file
 					const response = await requestResultFileDownload($matchingSelection.datasetId, $matchingSelection.versionId, $matchingSelection.stepId);
-					if (response.success) {
-						startPollingFile();
-					} else {
+
+					if (!response.success) {
 						// start download request failed (critical)
-						criticalError = true;
-						console.error("Critical error:");
-						console.error(response.error);
+						filePreparationError = true;
+						filePreparationErrorMessage = response.error.message;
+						return;
 					}
+
+					startPollingFile();
 				} else {
 					// file is already currently being downloaded
 					// start polling for file
 					startPollingFile();
 				}
-
 			} else {
 				// file does not exist and can not be downloaded (or download frozen/aborted)
-				// -> the user should not be here
-				criticalError = true;
-				console.error("Critical error 2");
+				filePreparationError = true;
+				filePreparationErrorMessage = "The file you were requesting can not be downloaded right now";
+				return;
 			}
 		}
 
-		// toggles svelte reactive await block (html)
+		// toggles await load block (if target file exists)
 		statusLoaded = true;
 	});
 	
@@ -496,21 +500,20 @@
     async function submitAccepted() {
 		submittingEntries = true;
 		const payload = await getAcceptedMatchIdsPayload();
-		console.log("Got IDs, sending request now...");
-
 		const response = await submitAcceptedIds(payload);
 
-		console.log("PAYLOAD");
-		console.log(payload);
-
 		if (!response.success) {
-            console.log(response);
+            console.error(response.error.message);
 			submittingEntries = false;
         } else {
 			console.log(response);
 			goto("/progressoverview");
         }
     }
+
+	onDestroy(() => {
+		stopPolling();
+	});
 
 	/**
 	 * Gathers all accepted original_ID(s) and forms a payload for the submit request.
@@ -732,7 +735,7 @@
 		<button class="btn variant-filled-primary cursor-default p-2 py-1 text-sm"><b>Dataset ID {$matchingSelection.datasetId}</b></button>
 		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>Verion Nr {$matchingSelection.versionNr}</b></button>
 		<button class="btn variant-filled-primary cursor-default p-2 py-1 text-sm"><b>Version ID {$matchingSelection.versionId}</b></button>
-		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>StepID {$matchingSelection.stepId}</b></button>
+		<button class="btn variant-filled-success cursor-default p-2 py-1 text-sm"><b>Step ID {$matchingSelection.stepId}</b></button>
 	</div>
 
 	{#if statusLoaded && resultFileExists}
@@ -742,6 +745,7 @@
 			<h2 class="h2">Global Actions</h2>
 			{#each Object.entries(uniqueMatchTypes) as [id, value] }
 				<button class="btn variant-filled-primary mr-2"
+					title="Accepts all matches with match type '{value}'."
             		on:click|preventDefault={() => acceptAllOfMatchType(value)}
 				>
 					Accept all {value}
@@ -790,7 +794,7 @@
 				</div>
 			</div>
 
-			<div class="text-5xl">
+			<div class="text-3xl">
 				Work in progress
 			</div>
 			<h4 class="h4 !mt-0">(Acceptable results from this matching step)</h4>
@@ -799,17 +803,17 @@
 			</div>
 		
 			<div class="h-10"></div>
-			<div class="text-5xl">
+			<div class="text-3xl">
 				Accepted
 			</div>
-			<h4 class="h4 !mt-0">(Will be stored on Submit)</h4>
+			<h4 class="h4 !mt-0">(Will be persistently matched once you hit Save)</h4>
 			<div class="flex items-center justify-center">
 				<Table config={acceptTableConfig} on:action={acceptedTableActions}/>
 			</div>
 
 			<div class="h-10"></div>
 			
-			<div class="text-5xl">
+			<div class="text-3xl">
 				<button
 				type="button"
 				class="unstyled flex items-center gap-2 text-left"
@@ -834,7 +838,7 @@
 			</div>
 			<div class="h-10"></div>
 
-			<div class="text-5xl">
+			<div class="text-3xl">
 				<button
 				type="button"
 				class="unstyled flex items-center gap-2 text-left"
@@ -866,18 +870,24 @@
 				{/if}
 			</div>
 			<div class="flex items-center justify-center">
-				<button class="btn variant-filled-secondary" disabled={submittingEntries} on:click|preventDefault={openSubmitAcceptedModal}>Submit</button>
+				<button class="btn variant-filled-success" title="Saves all your accepted results." disabled={submittingEntries} on:click|preventDefault={openSubmitAcceptedModal}>Save Accepted</button>
 				<Modal />
 			</div>
+		{:catch error}
+			<p>We encountered an unexpected problem while trying to load your matching results: {error.message}</p>
 		{/await}
 	{:else}
-		{#if !statusLoaded}
-			<Spinner textCss="text-surface-800" label="Fetching result file status" />
+		{#if filePreparationError}
+			<p>{filePreparationErrorMessage}</p>
 		{:else}
-			{#if !resultFileExists}
-				<Spinner textCss="text-surface-800" label="Downloading Result File" />
+			{#if !statusLoaded}
+				<Spinner textCss="text-surface-800" label="Fetching result file status" />
 			{:else}
-				<Spinner textCss="text-surface-800" label="Preparing Result File visualization" />
+				{#if !resultFileExists}
+					<Spinner textCss="text-surface-800" label="Downloading Result File" />
+				{:else}
+					<Spinner textCss="text-surface-800" label="Preparing Result File visualization" />
+				{/if}
 			{/if}
 		{/if}
 	{/if}

@@ -1,21 +1,15 @@
 import { writable } from 'svelte/store';
 
-export type VersionInfo = {
-    // title: string,
-    // description: string,
-    // changeDescription: string,
+export type SpeciesDatasetsVersionInfo = {
+    versionId: number,
+    versionNr: number,
     timestamp: string,
     versionType: string,
     versionName: string,
-    // versionDescription: string,
-    // publicAccess: boolean,
-    // publicAccessDate: string,
     hasMatchingProgress: boolean,
-    versionId: number,
-    versionNr: number,
 }
 
-export type BasicDatasetInfo = {
+export type SpeciesDatasetsInfo = {
     id: number,
     dataStructureId: number,
     title: string,
@@ -23,7 +17,7 @@ export type BasicDatasetInfo = {
     isTabular: boolean,
     metadataComplete: boolean,
     hasMatchingProgress: boolean,
-    versions: VersionInfo[]
+    versions: SpeciesDatasetsVersionInfo[]
 }
 
 export type DisplayDatasetVersion = {

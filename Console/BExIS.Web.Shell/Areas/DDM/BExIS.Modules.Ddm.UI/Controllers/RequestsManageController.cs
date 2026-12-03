@@ -219,7 +219,7 @@ namespace BExIS.Modules.Ddm.UI.Controllers
                     {
                         var entityStore = (IEntityStore)Activator.CreateInstance(entityManager.FindById(request.Entity.Id).EntityStoreType);
 
-                        string emailDescionMaker = request.Decisions.FirstOrDefault().DecisionMaker.Email;
+                        string emailDescionMaker = request.Decisions.OrderBy(d => d.Id).FirstOrDefault().DecisionMaker.Email;
                         string applicant = getPartyName(request.Applicant);
 
                         using (var emailService = new EmailService())

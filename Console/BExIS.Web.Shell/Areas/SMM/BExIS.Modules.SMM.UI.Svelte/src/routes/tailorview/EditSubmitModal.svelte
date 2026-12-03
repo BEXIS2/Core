@@ -25,9 +25,8 @@
 
         const response = await submitTailorEdits($matchingSelection.datasetId, $matchingSelection.versionId, payload);
 
-		if (!response.success) {
-            // TODO: - handling
-        } else {
+        // in case of failure, just let the error notification show
+		if (response.success) {
 			goto('/progressoverview');
         }
 
@@ -38,9 +37,9 @@
 <div class="p-5 rounded-lg bg-white grid gap-2">
 
 	<label for="originalName">Changes detected</label>
-	<div id="changesText">You are about to submit <b>{changedRows.length}</b> changed rows. Are you sure you want to continue?</div>
+	<div id="changesText">You are about to save <b>{changedRows.length}</b> changed rows. Are you sure you want to continue?</div>
 	<div class="flex gap-2 justify-end">
 		<button class="btn variant-filled-error" on:click={() => modalStore.close()}>Cancel</button>
-		<button class="btn variant-filled-success" disabled={changedRows.length <= 0} on:click={handleSubmit}>Submit</button>
+		<button class="btn variant-filled-success" disabled={changedRows.length <= 0} on:click={handleSubmit}>Save</button>
 	</div>
 </div>

@@ -7,7 +7,8 @@ export const loadMatchingResult = async (datasetId: number, versionId: number, s
 
         return { success: true, data: response.data };
     } catch (error: any) {
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 };
 
@@ -17,8 +18,8 @@ export const submitAcceptedIds = async (payload: AcceptMatchesRequest): Promise<
 
         return { success: true, data: response.data }
     } catch (error: any) {
-        console.error(error);
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }
 
@@ -28,7 +29,8 @@ export const loadMatchingFileStatus = async (datasetId: number, versionId: numbe
 
         return { success: true, data: response.data };
     } catch (error: any) {
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }
 
@@ -38,6 +40,7 @@ export const requestResultFileDownload = async (datasetId: number, versionId: nu
 
         return { success: true, data: response.data };
     } catch (error: any) {
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }

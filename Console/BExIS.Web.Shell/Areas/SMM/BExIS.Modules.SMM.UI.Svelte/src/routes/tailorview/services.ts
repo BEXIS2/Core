@@ -2,12 +2,13 @@ import { Api } from '@bexis2/bexis2-core-ui';
 import type { TailorEdit } from './types';
 import type { ServiceResult } from '$lib/types/types';
 
-export const loadResult = async (datasetId: number, versionId: number) => {
+export const loadResult = async (datasetId: number, versionId: number): Promise<ServiceResult<any>> => {
     try {
         const response = await Api.get(`/smm/species/ViewTailored?datasetId=${datasetId}&versionId=${versionId}`);
-        return response.data;
-    } catch (error) {
-        console.error(error);
+        return { success: true, data: response.data };
+    } catch (error: any) {
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 }
 
@@ -19,8 +20,8 @@ export const submitTailorEdits = async (datasetId: number, versionId: number, pa
 
         return { success: true, data: response.data }
     } catch (error: any) {
-        console.error(error);
-        return { success: false, error: error.data?.message };
+        const message = error.data?.message || error.message || 'An unknown error occurred';
+        return { success: false, error: new Error(message) };
     }
 
 }

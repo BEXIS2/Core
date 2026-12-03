@@ -18,4 +18,8 @@ export interface CurationDetailModel {
 	count_UserIsDone_True_IsApproved_False: number;
 	count_UserIsDone_False_IsApproved_True: number;
 	count_UserIsDone_False_IsApproved_False: number;
+	hasRelease: boolean;
+	isLatestReleased: boolean;
+	isPublic: boolean;
+	hasPublicVersion: boolean;
 }

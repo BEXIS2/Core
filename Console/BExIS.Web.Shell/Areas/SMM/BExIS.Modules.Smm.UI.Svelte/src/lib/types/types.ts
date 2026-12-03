@@ -1,5 +1,13 @@
 // global types
 
+export type DataCleaningConfig = {
+    [key: string]: {
+        apply: boolean;
+        description: string;
+        label: string;
+    };
+}
+
 export interface MappingEntry {
     variableId: number,
     variableName: string,
@@ -14,14 +22,17 @@ export interface HeaderMappings {
 
 export interface StepEntry {
     id: number,
+    apiIdentifier: string,
+    matchSource: string,
     numRows: number,
     inputFileName: string,
     resultFileName: string,
     jobKey: string,
     downloadLink: string,
-    matchSource: string,
     timeStamp: string,
-    done: boolean
+    done: boolean,
+    jobStatus: string,
+    finishedReview: boolean,
 }
 
 export interface MatchingProgress {
@@ -34,19 +45,15 @@ export interface MatchingProgress {
 // success false indicates that either the response failed or the whole request failed
 export type ServiceResult<T> = 
     | { success: true, data: T }
-    | { success: false, error: string };
+    | { success: false, error: Error };
 
 export interface MatchingFileStatus {
-    directoryExists: boolean,
     fileExists: boolean,
     markerExists: boolean,
     markerStale: boolean,
     markerStart: string,
-    matchingProgressExists: boolean,
-    stepExists: boolean,
-    stepCompleted: boolean,
-    downloadLinkPresent: boolean,
-    jobKeyPresent: boolean,
+    step: StepEntry,
+    jobStatus: string,
 }
 
 export type SpeciesMatchingRow = {
@@ -95,14 +102,47 @@ export type SpeciesMatchingRow = {
     timeStampMatch: string
 }
 
+export type AcceptNameSpeciesMatchingResult = {
+        postgres_id: number,
+        originalName: string,
+        editedName: string,
+        matchedName: string,
+        status: string,
+        matchType: string,
+        matchRank: string,
+        matchId: string,
+        matchAuthorship: string,
+        acceptedScientificName: string,
+        acceptedId: string,
+        acceptedAuthorship: string,
+        taxonKingdom: string,
+        taxonPhylum: string,
+        taxonClass: string,
+        taxonOrder: string,
+        taxonFamily: string,
+        taxonGenus: string,
+        timestampMatch: string,
+        matchSource: string,
+        matchSourceVersion: string,
+}
+
+// Subset of SpeciesMatchingRow
+// a lighter version into which we parse all matching results to
 export interface GenericMatchingResult {
+    // custom ID (should always be SpeciesMatchingResult ID)
     original_ID: string,
+    
+    // IndexedDB ID
     __id: number,
+    
+    // original data provided by user dataset
     original_scientificName: string,
-    scientificName: string,
     original_rank?: string,
     original_kingdom?: string,
     original_authorship?: string,
+
+    // match data provided by external API
+    scientificName: string,
     matchType?: string,
     matchIssues?: string,
     id: string,
@@ -162,6 +202,7 @@ export interface SourceKeyInfoItem {
 }
 
 export interface ExternalApiSource {
+  apiLabel: string;
   sourceKeyInfo: SourceKeyInfoItem[];
 }
 
@@ -171,9 +212,8 @@ export interface ExternalApiMetadata {
 
 // apiOptions types that are actually send as a payload together with a file Matching request
 export interface ClbOptions {
-    type: 'clb'; // Discriminator (optional, but highly recommended)
+    type: 'clb';
     sourceKey: string;
-    synonyms: boolean;
 }
 
 export interface GbifOptions {

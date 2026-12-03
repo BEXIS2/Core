@@ -16,9 +16,6 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
-using System.Web;
-using System.Web.Mvc;
-using System.IO.Compression;
 using Vaiona.Persistence.Api;
 using Vaiona.Web.Mvc.Modularity;
 
@@ -33,7 +30,13 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override Type OptionsType => typeof(ClbOptions);
         
-        public override string BaseUrl => "https://api.checklistbank.org/dataset/3LR/match/nameusage/job";
+        public override string BaseUrl => "https://api.checklistbank.org/dataset/";
+
+        public string DefaultSourceKey => "316441";
+
+        public string BaseUrlSuffix => "/match/nameusage/job";
+
+        public string BaseStatusUrl => "https://api.checklistbank.org/job/";
 
         public override HashSet<string> AcceptableMatchTypes => new HashSet<string>
         {
@@ -43,9 +46,15 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             "canonical"
         };
 
-        public override string GenMatchingUrl()
+        public override string GenMatchingUrl(IApiOptions apiOptions)
         {
-            return $"{BaseUrl}?format=csv";
+            if (apiOptions is ClbOptions clb)
+            {
+                return $"{BaseUrl}{clb.SourceKey}{BaseUrlSuffix}?format=csv";
+            } else
+            {
+                return $"{BaseUrl}{DefaultSourceKey}{BaseUrlSuffix}?format=csv";
+            }
         }
 
         public override (string FilePath, int RowCount) GenerateInputFile(long datasetId, long dataStructureId, long versionId, int stepId)
@@ -175,8 +184,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override bool AcceptMatches(long datasetId, long versionId, StepEntry step, HashSet<long> acceptedIds)
         {
-
-            var filepath = ProgressHelper.GetMatchedFilepath(datasetId, versionId, step.Id);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, step.Id);
             if (filepath == null) return false;
 
             using (var speciesMatchingResultManager = new SpeciesMatchingResultManager())
@@ -275,6 +283,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                 result.TaxonFamily = entry.Family;
                                 result.TaxonGenus = entry.Genus;
                                 result.MatchSource = step.MatchSource;
+                                result.MatchSourceVersion = step.MatchSourceVersion;
                                 result.TimestampMatch = step.TimeStamp;
                             }
                         }
@@ -323,7 +332,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                 }
                 else if (apiOptions is ClbOptions clb)
                 {
-                    Debug.WriteLine($"ClbOptions: SourceKey={clb.SourceKey}, Synonyms={clb.Synonyms}");
+                    Debug.WriteLine($"ClbOptions: SourceKey={clb.SourceKey}");
                 }
                 else if (apiOptions is GenericOptions gen)
                 {
@@ -352,8 +361,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             var password = credentials.Password;
 
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
-            var url = this.GenMatchingUrl();
-            // var url = "https://api.checklistbank.org/dataset/3LR/match/nameusage/job?format=csv";
+            var url = this.GenMatchingUrl(apiOptions);
 
             using (var content = new ByteArrayContent(fileBytes))
             {
@@ -369,38 +377,41 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                     {
                         // HttpResponseMessage response = await _http.PostAsync(url, content);
                         var response = await _http.SendAsync(request);
+
+                        // API is down or returns non-success status code, return error response
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            string errorContent = await response.Content.ReadAsStringAsync();
+                            return new MatchingApiResponse
+                            {
+                                Success = false,
+                                StatusCode = (int?)response.StatusCode,
+                                Message = $"API returned non-success status: {response.StatusCode}. Content: {errorContent}",
+                                Payload = errorContent
+                            };
+                        }
+
                         string responseString = await response.Content.ReadAsStringAsync();
+
+                        // Try to parse response as JSON object
+                        var responseJson = JObject.Parse(responseString);
 
                         // try to parse the response string as JSON. If parsing fails treat the whole call as a failure
                         // because we cannot interpret the API response reliably.
-                        object responseJson;
                         try
                         {
-                            // TODO: source out handling and/or better failure handling
-                            // Try to parse response as JSON object so we can extract result.download and result.key
-                            var responseObject = JObject.Parse(responseString);
-                            responseJson = responseObject;
 
                             // If we have a matching progress step available, update it with download and key
                             if (step != null)
                             {
-                                var resultToken = responseObject["result"];
-                                if (resultToken != null)
+                                if (responseJson != null)
                                 {
-                                    var download = resultToken["download"]?.ToString();
-                                    var key = resultToken["key"]?.ToString();
-                                    var matchSource = resultToken["dataset"]?["sourceKey"]?.ToString();
+                                    var download = responseJson["result"]?["download"]?.ToString();
+                                    var key = responseJson["result"]?["key"]?.ToString();
+                                    var matchSource = responseJson["dataset"]?["title"]?.ToString();
+                                    var matchSourceVersion = responseJson["dataset"]?["key"]?.ToString();
 
-                                    if (!string.IsNullOrEmpty(download)) step.DownloadLink = download;
-                                    if (!string.IsNullOrEmpty(key)) step.JobKey = key;
-                                    if (!string.IsNullOrEmpty(matchSource)) step.MatchSource = matchSource;
-
-                                    step.ApiIdentifier = this.Identifier;
-                                    step.TimeStamp = DateTime.UtcNow;
-
-                                    // persist the updated step back to the matching progress
-                                    matchingProgress.UpdateStep(step);
-                                    ProgressHelper.SaveMatchingProgress(matchingProgress, datasetId, versionId);
+                                    ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, matchSourceVersion, this.Identifier, apiOptions, DateTime.UtcNow);
                                 }
                             }
                         }
@@ -463,7 +474,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             var downloadLink = step.DownloadLink;
             Debug.WriteLine(downloadLink, "DownloadLink: ");
             Debug.WriteLine(datasetId.ToString(), versionId.ToString(), stepId.ToString(), "Getting Matched Filepath...");
-            var filepath = ProgressHelper.GetMatchedFilepath(datasetId, versionId, stepId, false);
+            var filepath = ProgressHelper.GetMatchingResultFilepath(datasetId, versionId, stepId, false);
             Debug.WriteLine(filepath, "Retrieved filepath...");
 
             if (filepath == null) return null;
@@ -567,5 +578,66 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
             }
         }
 
+        public override async Task<MatchingJobStatus> GetMatchingJobStatus(StepEntry step)
+        {
+            if (step == null || string.IsNullOrWhiteSpace(step.JobKey))
+            {
+                return MatchingJobStatus.Failed;
+            }
+
+            var url = $"{BaseStatusUrl}{step.JobKey}";
+
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                using (var response = await _http.SendAsync(request))
+                {
+                    Debug.WriteLine(response);
+
+                    string responseString = await response.Content.ReadAsStringAsync();
+                    Debug.WriteLine(responseString);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    JObject responseJson;
+                    try
+                    {
+                        responseJson = JObject.Parse(responseString);
+                    }
+                    catch (JsonException ex)
+                    {
+                        Debug.WriteLine("Failed to deserialize ChecklistBank status response: " + ex.Message);
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    var statusToken = responseJson["status"] ?? responseJson["result"]?["status"];
+                    if (statusToken == null || statusToken.Type == JTokenType.Null)
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    var status = statusToken.ToString();
+                    if (string.Equals(status, "finished", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return MatchingJobStatus.Finished;
+                    }
+
+                    if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return MatchingJobStatus.Failed;
+                    }
+
+                    return MatchingJobStatus.Running;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Failed to retrieve ChecklistBank job status: " + ex.Message);
+                return MatchingJobStatus.Failed;
+            }
+        }
     }
 }

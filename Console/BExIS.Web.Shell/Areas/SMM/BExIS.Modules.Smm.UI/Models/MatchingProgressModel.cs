@@ -2,6 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
+using BExIS.Modules.Smm.UI.Helpers.MatchingAPIs;
 
 namespace BExIS.Modules.Smm.UI.Models
 {
@@ -41,31 +44,16 @@ namespace BExIS.Modules.Smm.UI.Models
                 InputFileName = inputFileName,
                 ResultFileName = string.Empty,
                 ApiIdentifier = apiIdentifier,
+                ApiOptionsRaw = null,
                 DownloadLink = string.Empty,
                 JobKey = string.Empty,
                 MatchSource = string.Empty,
+                MatchSourceVersion = string.Empty,
                 TimeStamp = DateTime.MinValue,
+                FinishedReview = false,
             };
 
             Steps.Add(entry);
-        }
-
-        public bool AllStepsCompleted()
-        {
-            // Return true when there are no unfinished steps (i.e. no step with Done == false)
-            return Steps == null || Steps.All(s => s.IsCompleted());
-        }
-
-        public bool IsCompletedById(int stepId)
-        {
-            // Return false when there are no steps
-            if (Steps == null || Steps.Count == 0) return false;
-
-            var entry = Steps.FirstOrDefault(s => s.Id == stepId);
-
-            if (entry == null) return false;
-
-            return entry.IsCompleted();
         }
 
         public string GetApiIdentifierById(int stepId)
@@ -99,8 +87,10 @@ namespace BExIS.Modules.Smm.UI.Models
             existing.InputFileName = updatedStep.InputFileName;
             existing.ResultFileName = updatedStep.ResultFileName;
             existing.ApiIdentifier = updatedStep.ApiIdentifier;
+            existing.ApiOptionsRaw = updatedStep.ApiOptionsRaw;
             existing.DownloadLink = updatedStep.DownloadLink;
             existing.MatchSource = updatedStep.MatchSource;
+            existing.MatchSourceVersion = updatedStep.MatchSourceVersion;
             existing.JobKey = updatedStep.JobKey;
 
             return true;
@@ -130,26 +120,60 @@ namespace BExIS.Modules.Smm.UI.Models
         // download link for the result file
         public string DownloadLink { get; set; }
 
-        // source of the matching results (e.g. string of dataset sourceKey in CheckListBank)
+        // title of the match source, most likely an external dataset (only for display purposes)
         public string MatchSource { get; set; }
+
+        // title of the version of the match source (only for display purposes)
+        public string MatchSourceVersion { get; set; }
 
         // timestamp when the match request is sent
         public DateTime TimeStamp { get; set; }
 
+        public string JobStatus { get; set; }
+
         // job key for tracking the matching job (if asynchronous)
         public string JobKey { get; set; }
+
+        public bool FinishedReview { get; set; }
+
+        // raw JSON payload for the API options. We persist this to the progress file.
+        [JsonProperty("apiOptions")]
+        public JObject ApiOptionsRaw { get; set; }
+
+        // Helper to obtain a typed IApiOptions using a MatchingApiProvider.
+        // The provider resolves the concrete options type based on ApiIdentifier.
+        public IApiOptions GetTypedApiOptions(MatchingApiProvider provider)
+        {
+            if (ApiOptionsRaw == null) return null;
+            if (provider == null) provider = new MatchingApiProvider();
+            return provider.ResolveOptions(ApiIdentifier, ApiOptionsRaw);
+        }
+
+        // Helper to set the ApiOptionsRaw from a typed IApiOptions instance.
+        // GenericOptions.Raw is preserved as-is; other types are serialized to JObject.
+        public void SetTypedApiOptions(IApiOptions options)
+        {
+            if (options == null)
+            {
+                ApiOptionsRaw = null;
+                return;
+            }
+
+            if (options is GenericOptions g)
+            {
+                ApiOptionsRaw = g.Raw;
+            }
+            else
+            {
+                ApiOptionsRaw = JObject.FromObject(options);
+            }
+        }
 
         public bool IsReadyToMatch()
         {
             // input file exists
             // matching process has not started for this step
             return !string.IsNullOrEmpty(InputFileName) && string.IsNullOrEmpty(JobKey) && string.IsNullOrEmpty(ResultFileName) && string.IsNullOrEmpty(DownloadLink);
-        }
-
-        public bool IsCompleted()
-        {
-            // step is completed when the result file is available and the API call is done
-            return !string.IsNullOrEmpty(ResultFileName);
         }
     }
 }

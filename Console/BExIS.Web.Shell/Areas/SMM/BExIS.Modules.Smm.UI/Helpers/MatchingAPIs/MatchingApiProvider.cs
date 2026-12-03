@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.ComponentModel.DataAnnotations;
@@ -64,7 +63,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                 try
                 {
                     var typed = (IApiOptions)options.ToObject(targetType);
-                    Validate(typed); // keep your existing Validate method
+                    Validate(typed);
                     return typed;
                 }
                 catch (JsonException ex)
@@ -77,7 +76,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
         }
 
         // Validates an options object using data annotations
-        private void Validate(object obj)
+        private static void Validate(object obj)
         {
             if (obj == null) return;
             var ctx = new ValidationContext(obj);
