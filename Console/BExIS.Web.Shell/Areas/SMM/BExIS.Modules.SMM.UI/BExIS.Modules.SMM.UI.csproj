@@ -135,8 +135,12 @@
     <Compile Include="Helpers\MatchingAPIs\CLBApi.cs" />
     <Compile Include="Helpers\MatchingAPIs\HttpClientRegistry.cs" />
     <Compile Include="Helpers\MatchingAPIs\IApiOptions.cs" />
+    <Compile Include="Helpers\MatchingAPIs\INameApiOptions.cs" />
     <Compile Include="Helpers\MatchingAPIs\MatchingApiBase.cs" />
     <Compile Include="Helpers\MatchingAPIs\MatchingApiProvider.cs" />
+    <Compile Include="Helpers\MatchingAPIs\NameCLBApi.cs" />
+    <Compile Include="Helpers\MatchingAPIs\NameMatchingApiBase.cs" />
+    <Compile Include="Helpers\MatchingAPIs\NameMatchingApiProvider.cs" />
     <Compile Include="Helpers\MatchingResultHelper.cs" />
     <Compile Include="Helpers\ProgressHelper.cs" />
     <Compile Include="Helpers\SMMSeedDataGenerator.cs" />
@@ -147,11 +151,14 @@
     <Compile Include="Models\ExternalApiMetadata.cs" />
     <Compile Include="Models\HeaderMappingsModel.cs" />
     <Compile Include="Models\MatchingApiResponse.cs" />
+    <Compile Include="Models\MatchingFileStatus.cs" />
+    <Compile Include="Models\MatchingJobStatus.cs" />
     <Compile Include="Models\MatchingProgressModel.cs" />
     <Compile Include="Models\MatchingResultRow.cs" />
+    <Compile Include="Models\SpeciesDatasetsInfo.cs" />
     <Compile Include="Models\TailorEditsModel.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="SMMModule.cs" />
+    <Compile Include="SmmModule.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Content\bootstrap-theme.css" />
@@ -180,12 +187,12 @@
     <Content Include="Scripts\respond.matchmedia.addListener.js" />
     <Content Include="Scripts\respond.matchmedia.addListener.min.js" />
     <Content Include="Scripts\respond.min.js" />
-    <Content Include="SMM.Manifest.xml" />
-    <Content Include="SMM.Settings.xml" />
+    <Content Include="Smm.Manifest.xml" />
+    <Content Include="Smm.Settings.xml" />
     <Content Include="Views\Web.config" />
     <Content Include="Views\_ViewStart.cshtml" />
     <Content Include="Web.config" />
-    <Content Include="SMM.Settings.json" />
+    <Content Include="Smm.Settings.json" />
     <Content Include="Views\Home\Index.cshtml" />
     <Content Include="Views\Species\Index.cshtml" />
     <Content Include="Views\DatasetsOverview\Index.cshtml" />

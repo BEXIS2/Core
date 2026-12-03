@@ -620,7 +620,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 matchingProgress = ProgressHelper.LoadMatchingProgress(datasetId, versionId);
             }
 
-            ExternalApiMetadata externalApiMetadata = ModuleManager.GetModuleSettings("SMM").GetValueByKey<ExternalApiMetadata>("externalApiMetadata");
+            ExternalApiMetadata externalApiMetadata = ModuleManager.GetModuleSettings("Smm").GetValueByKey<ExternalApiMetadata>("externalApiMetadata");
 
             // tailored check: any SpeciesMatchingResult entries for this dataset and version?
             bool isTailored = false;
