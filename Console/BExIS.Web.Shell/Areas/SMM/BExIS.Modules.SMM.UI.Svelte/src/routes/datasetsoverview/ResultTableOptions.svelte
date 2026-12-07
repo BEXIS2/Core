@@ -34,12 +34,22 @@
 			<Fa icon={faEye} />
 		</button>
 	{:else}
-		<button
-			title="START NEW MATCHING"
-			class={`btn btn-sm btn-icon rounded-md variant-filled-primary`}
-			on:click|preventDefault={() => eventDispatchFn('BEGIN')}
-		>
-			<Fa icon={faPlus} />
-		</button>
+		{#if row.hasHeaderMappings}
+			<button
+				title="GO TO TAILORING"
+				class={`btn btn-sm btn-icon rounded-md variant-filled-primary`}
+				on:click|preventDefault={() => eventDispatchFn('CONTINUE')}
+			>
+				<Fa icon={faPlus} />
+			</button>
+		{:else}
+			<button
+				title="START NEW MATCHING"
+				class={`btn btn-sm btn-icon rounded-md variant-filled-primary`}
+				on:click|preventDefault={() => eventDispatchFn('BEGIN')}
+			>
+				<Fa icon={faPlus} />
+			</button>
+		{/if}
 	{/if}
 </div>

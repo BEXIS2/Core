@@ -146,7 +146,7 @@
 
                 // TODO: - enable EITHER reload or redirect
                 // goto("/matchingresult");
-                // reloadKey += 1;
+                reloadKey += 1;
             }
         }
     }

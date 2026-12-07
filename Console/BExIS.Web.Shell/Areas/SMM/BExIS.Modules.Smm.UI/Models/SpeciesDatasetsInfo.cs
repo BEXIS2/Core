@@ -14,6 +14,7 @@ namespace BExIS.Modules.Smm.UI.Models
         public string Status { get; set; }
         public DateTime? Timestamp { get; set; }
         public bool HasMatchingProgress { get; set; }
+        public bool HasHeaderMappings { get; set; }
     }
 
     public class SpeciesDatasetsInfo

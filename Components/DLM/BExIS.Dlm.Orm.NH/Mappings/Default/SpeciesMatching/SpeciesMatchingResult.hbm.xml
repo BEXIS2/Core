@@ -12,6 +12,22 @@
 
 		<property name="MatchedName" column="matched_name" type="string" not-null="false" />
 
+		<property name="OriginalAuthorship" column="originalAuthorship" type="string" not-null="false" />
+		
+		<property name="OriginalRank" column="originalRank" type="string" not-null="false" />
+		
+		<property name="OriginalKingdom" column="originalKingdom" type="string" not-null="false" />
+		
+		<property name="OriginalPhylum" column="originalPhylum" type="string" not-null="false" />
+		
+		<property name="OriginalClass" column="originalClass" type="string" not-null="false" />
+		
+		<property name="OriginalOrder" column="originalOrder" type="string" not-null="false" />
+		
+		<property name="OriginalFamily" column="originalFamily" type="string" not-null="false" />
+		
+		<property name="OriginalGenus" column="originalGenus" type="string" not-null="false" />
+		
 		<property name="Status" column="status" type="string" not-null="false" />
 
 		<property name="MatchType" column="match_type" type="string" not-null="false" />
@@ -54,8 +70,8 @@
 		
 		<property name="DatasetVersionId" column="dataset_version_id" type="Int64" not-null="false" />
 		
-		<!--Dataset-->
-		<many-to-one name="Dataset" class="BExIS.Dlm.Entities.Data.Dataset" not-null="false" column="DatasetRef" />
+		<!--DatasetId-->
+		<property name="DatasetId" column="DatasetRef" type="Int64" not-null="false" />
 		
 		<!--DatasetVersion (does not work this way ... Error: refers to unmapped ...-->
 		<!--

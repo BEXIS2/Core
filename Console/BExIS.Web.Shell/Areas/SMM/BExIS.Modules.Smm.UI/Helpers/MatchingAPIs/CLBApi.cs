@@ -59,37 +59,53 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
         public override (string FilePath, int RowCount) GenerateInputFile(long datasetId, long dataStructureId, long versionId, int stepId)
         {
-
+            // create DataTable
             DataTable dt = new DataTable("SpeciesUnmatched");
+
+            // ID and scientificName are always present
             dt.Columns.Add("ID", typeof(long));
             dt.Columns.Add("scientificName", typeof(string));
-            dt.Columns.Add("rank", typeof(string));
-            dt.Columns.Add("kingdom", typeof(string));
-            dt.Columns.Add("authorship", typeof(string));
 
             int writtenCount = 0;
 
             using (var smrm = new SpeciesMatchingResultManager())
             {
                 var smrmRepo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
-                List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId && r.ConfirmedByUser == false).ToList();
+                List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId && r.ConfirmedByUser == false).ToList();
 
-                // TODO: - write all columns correctly
+                var optionalColumns = new[]
+                {
+                    new { Name = "authorship", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalAuthorship) },
+                    new { Name = "rank", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalRank) },
+                    new { Name = "kingdom", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalKingdom) },
+                    new { Name = "phylum", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalPhylum) },
+                    new { Name = "class", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalClass) },
+                    new { Name = "order", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalOrder) },
+                    new { Name = "family", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalFamily) },
+                    new { Name = "genus", Value = new Func<SpeciesMatchingResult, string>(r => r.OriginalGenus) }
+                };
+
+                var columnsToWrite = optionalColumns
+                    .Where(column => result.Any(item => !string.IsNullOrWhiteSpace(column.Value(item))))
+                    .ToList();
+
+                foreach (var column in columnsToWrite)
+                {
+                    dt.Columns.Add(column.Name, typeof(string));
+                }
+
                 foreach (var item in result)
                 {
-                    if (item.EditedName != null && item.EditedName != "")
+                    string scientificName = !string.IsNullOrEmpty(item.EditedName)
+                        ? item.EditedName
+                        : item.OriginalName;
+
+                    if (!string.IsNullOrEmpty(scientificName))
                     {
-                        dt.Rows.Add(item.Id, item.EditedName, "species", "", "");
+                        var rowValues = new List<object> { item.Id, scientificName };
+                        rowValues.AddRange(columnsToWrite.Select(column => (object)column.Value(item)));
+                        dt.Rows.Add(rowValues.ToArray());
                         writtenCount++;
-                    }
-                    else if (item.OriginalName != null && item.OriginalName != "")
-                    {
-                        dt.Rows.Add(item.Id, item.OriginalName, "species", "", "");
-                        writtenCount++;
-                    }
-                    else
-                    {
-                        continue;
                     }
                 }
             }
@@ -213,7 +229,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
 
                     // pre-filter the species matching results for this dataset/version so we only operate on this subset
                     var repo = uow.GetRepository<SpeciesMatchingResult>();
-                    var subsetIds = repo.Query().Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId);
+                    var subsetIds = repo.Query().Where(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId);
 
                     Debug.WriteLine("Read file header and mapped columns. Now processing lines...");
 
@@ -408,7 +424,7 @@ namespace BExIS.Modules.Smm.UI.Helpers.MatchingAPIs
                                 {
                                     var download = responseJson["result"]?["download"]?.ToString();
                                     var key = responseJson["result"]?["key"]?.ToString();
-                                    var matchSource = responseJson["dataset"]?["title"]?.ToString();
+                                    var matchSource = responseJson["dataset"]?["alias"]?.ToString();
                                     var matchSourceVersion = responseJson["dataset"]?["key"]?.ToString();
 
                                     ProgressHelper.UpdateStep(datasetId, versionId, step.Id, download, key, matchSource, matchSourceVersion, this.Identifier, apiOptions, DateTime.UtcNow);

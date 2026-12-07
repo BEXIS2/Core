@@ -69,7 +69,7 @@
 
     function buildAcceptedResult(resultRow: SpeciesMatchingRow): AcceptNameSpeciesMatchingResult {
         let acceptedRow: AcceptNameSpeciesMatchingResult = {
-            postgres_id: selectedRow.postgres_id,
+            postgres_id: selectedRow.id,
             originalName: selectedRow.originalName,
             editedName: selectedRow.editedName,
             matchedName: resultRow.matchedName,
@@ -100,15 +100,16 @@
     <table class="w-full text-left border-collapse">
         <thead>
             <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <th class="py-3 px-4">Scientific Name & Authorship</th>
+                <th class="py-3 px-4">Name & Author</th>
                 <th class="py-3 px-4">Rank & Code</th>
                 <th class="py-3 px-4">Taxonomic Hierarchy</th>
                 <th class="py-3 px-4 text-right">Status</th>
+                <th class="py-3 px-4 text-right"></th>
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 text-sm">
             {#if results}
-                {#each results as r}
+                {#each results as r, i}
                     <tr class="hover:bg-slate-50/60 transition-colors">
                         <!-- Column 1: Scientific Name & Authorship -->
                         <td class="py-3.5 px-4 align-top">
@@ -231,6 +232,7 @@
                             <button 
                                 class="btn variant-outline-tertiary"
                                 title="Accept this result as a match for your original name."
+                                on:click={() => acceptResult(i)}
                             >
                                 Accept
                             </button>

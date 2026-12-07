@@ -69,10 +69,10 @@
     $: if (selectedRow && currentIndex != lastIndex) {
         lastIndex = currentIndex;
         toggleDataCleaning();
-        selectedRow.status = "TEST STATUS";
-        selectedRow.authorship = "TEST AUTHOR";
-        selectedRow.code = "TEST BOTANICAL CODE";
-        selectedRow.rank = "TEST RANK SPECIES"
+        selectedRow.status = '—';
+        selectedRow.authorship = selectedRow.originalAuthor || '—';
+        selectedRow.code = '—';
+        selectedRow.rank = selectedRow.originalRank || '—';
     }
 
     // reset results when selectedApiOptions change
@@ -257,7 +257,7 @@
                             </div>
 
                             <!-- Optional Metadata (Code, Rank, Status, Authorship) -->
-                            {#if selectedRow.code || selectedRow.rank || selectedRow.status || selectedRow.authorship}
+                            {#if selectedRow.code || selectedRow.originalRank || selectedRow.status || selectedRow.originalAuthorship}
                                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-100/60 text-xs">
                                 {#if selectedRow.code}
                                     <div>
@@ -277,10 +277,10 @@
                                     <span class="font-medium text-emerald-900">{selectedRow.status}</span>
                                     </div>
                                 {/if}
-                                {#if selectedRow.authorship}
+                                {#if selectedRow.originalAuthorship}
                                     <div class="col-span-2 sm:col-span-1">
                                     <span class="block text-emerald-800/60 font-semibold uppercase tracking-wider text-[10px]">Authorship</span>
-                                    <span class="font-medium text-emerald-900 truncate block">{selectedRow.authorship}</span>
+                                    <span class="font-medium text-emerald-900 truncate block">{selectedRow.originalAuthorship || '—'}</span>
                                     </div>
                                 {/if}
                                 </div>
@@ -306,27 +306,27 @@
                                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Kingdom</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonKingdom || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalKingdom || '—'}</span>
                                 </div>
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Phylum</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonPhylum || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalPhylum || '—'}</span>
                                 </div>
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Class</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonClass || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalClass || '—'}</span>
                                 </div>
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Order</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonOrder || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalOrder || '—'}</span>
                                 </div>
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Family</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonFamily || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalFamily || '—'}</span>
                                 </div>
                                 <div class="bg-white p-2.5 rounded-lg border border-slate-200/60 shadow-xs">
                                     <span class="block text-slate-400 font-medium">Genus</span>
-                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.taxonGenus || '—'}</span>
+                                    <span class="font-semibold text-slate-700 truncate block">{selectedRow.originalGenus || '—'}</span>
                                 </div>
                                 </div>
                             </div>
@@ -361,10 +361,12 @@
             {#if selectedApiOption.value == 'name_clb'}
                 <NameClbResultView
                     results={parseAsNameClbResult(results)}
+                    bind:selectedRow={selectedRow}
                 />
             {:else if selectedApiOption.value == 'internal'}
                 <NameInteralResultView
                     results={parseAsInternalResult(results)}
+                    bind:selectedRow={selectedRow}
                 />
             {/if}
         {/if}

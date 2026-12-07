@@ -1,5 +1,4 @@
-﻿using BExIS.Dlm.Entities.Data;
-using BExIS.Dlm.Entities.SpeciesMatching;
+﻿using BExIS.Dlm.Entities.SpeciesMatching;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
@@ -51,7 +50,7 @@ namespace BExIS.Dlm.Services.SpeciesMatching
         public SpeciesMatchingResult Create(SpeciesMatchingResult matchingResult)
         {
             if (matchingResult == null) throw new ArgumentNullException("Species matching result must not be null.");
-            if (matchingResult.Dataset == null) throw new ArgumentNullException("Dataset must not be null.");
+            if (matchingResult.DatasetId <= 0) throw new ArgumentException("DatasetId must be greater than 0.");
             if (matchingResult.OriginalName == null) throw new ArgumentNullException("Dataset must not be null.");
 
             using (IUnitOfWork uow = this.GetUnitOfWork())

@@ -28,7 +28,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                 using (var smrm = new SpeciesMatchingResultManager())
                 {
                     var smrmRepo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
-                    List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId).ToList();
+                    List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId).ToList();
 
                     return result;
                 }
@@ -46,7 +46,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                 using (var smrm = new SpeciesMatchingResultManager())
                 {
                     var smrmRepo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
-                    List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId && r.ConfirmedByUser == false).ToList();
+                    List<SpeciesMatchingResult> result = smrmRepo.Query().Where(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId && r.ConfirmedByUser == false).ToList();
 
                     return result;
                 }
@@ -67,7 +67,7 @@ namespace BExIS.Modules.Smm.UI.Helpers
                     var repo = uow.GetRepository<SpeciesMatchingResult>();
                     foreach (var edit in edits)
                     {
-                        var entity = repo.Query().FirstOrDefault(e => e.Id == edit.Id && e.Dataset.Id == datasetId && e.DatasetVersionId == versionId && e.ConfirmedByUser == false);
+                        var entity = repo.Query().FirstOrDefault(e => e.Id == edit.Id && e.DatasetId == datasetId && e.DatasetVersionId == versionId && e.ConfirmedByUser == false);
                         if (entity != null)
                         {
                             // TODO: - adapt this when further data cleaning constraints are clearer

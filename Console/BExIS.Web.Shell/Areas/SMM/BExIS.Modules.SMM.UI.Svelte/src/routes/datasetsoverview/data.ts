@@ -7,6 +7,7 @@ export type SpeciesDatasetsVersionInfo = {
     versionType: string,
     versionName: string,
     hasMatchingProgress: boolean,
+    hasHeaderMappings: boolean,
 }
 
 export type SpeciesDatasetsInfo = {
@@ -17,6 +18,7 @@ export type SpeciesDatasetsInfo = {
     isTabular: boolean,
     metadataComplete: boolean,
     hasMatchingProgress: boolean,
+    hasHeaderMappings: boolean,
     versions: SpeciesDatasetsVersionInfo[]
 }
 
@@ -30,7 +32,8 @@ export type DisplayDatasetVersion = {
     timestamp: string,
     versionType: string,
     versionName: string,
-    hasMatchingProgress: boolean
+    hasMatchingProgress: boolean,
+    hasHeaderMappings: boolean,
     versionId: number,
     versionNr: number,
 }

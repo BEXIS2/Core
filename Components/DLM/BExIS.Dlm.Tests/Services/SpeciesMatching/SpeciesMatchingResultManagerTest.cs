@@ -60,7 +60,7 @@ namespace BExIS.Dlm.Tests.Services.SpeciesMatching
                 matchingResult.MatchSource = "";
                 matchingResult.MatchSourceVersion = "";
                 matchingResult.ConfirmedByUser = false;
-                matchingResult.Dataset = dataset;
+                matchingResult.DatasetId = dataset.Id;
                 matchingResult.DatasetVersionId = 1;
                 matchingResult.StepId = -1;
 

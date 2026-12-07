@@ -23,6 +23,12 @@ namespace BExIS.Modules.Smm.UI.Models
             var entry = Mappings?.FirstOrDefault(m => string.Equals(m.HeaderMapping, "scientificName", StringComparison.OrdinalIgnoreCase));
             return entry?.VariableId;
         }
+
+        public List<MappingEntry> GetMappingsOfInterest()
+        {
+            return Mappings?.Where(m => !string.Equals(m.HeaderMapping, "IGNORE", StringComparison.OrdinalIgnoreCase)).ToList()
+                ?? new List<MappingEntry>();
+        }
     }
 
     public class SubmitHeaderMappingsRequest

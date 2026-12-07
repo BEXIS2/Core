@@ -1,5 +1,4 @@
-﻿using BExIS.Dlm.Entities.Data;
-using BExIS.Security.Entities.Subjects;
+﻿using BExIS.Security.Entities.Subjects;
 using System;
 using Vaiona.Entities.Common;
 
@@ -15,6 +14,16 @@ namespace BExIS.Dlm.Entities.SpeciesMatching
 
         // matched name from the external source (the result)
         public virtual string MatchedName { get; set; }
+
+        // copied original datapoints
+        public virtual string OriginalAuthorship { get; set; }
+        public virtual string OriginalRank { get; set; }
+        public virtual string OriginalKingdom { get; set; }
+        public virtual string OriginalPhylum { get; set; }
+        public virtual string OriginalClass { get; set; }
+        public virtual string OriginalOrder { get; set; }
+        public virtual string OriginalFamily { get; set; }
+        public virtual string OriginalGenus { get; set; }
 
         // taxonomic status of the matched name (e.g. accepted, synonym, etc.)
         public virtual string Status { get; set; }
@@ -65,10 +74,10 @@ namespace BExIS.Dlm.Entities.SpeciesMatching
         // indicates whether the match has been confirmed by the user
         public virtual bool ConfirmedByUser { get; set; }
 
-        // reference to the dataset where the original name was taken from
-        public virtual Dataset Dataset { get; set; }
+        // identifier of the dataset where the original name was taken from
+        public virtual long DatasetId { get; set; }
 
-        // VersionId + Dataset make the unique key for the matching result
+        // VersionId + DatasetId make the unique key for the matching result
         public virtual long DatasetVersionId { get; set; }
 
         // reference to the Matching step (or -1 if the result is not associated with a specific step)

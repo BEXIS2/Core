@@ -39,6 +39,7 @@ using System.Runtime.Remoting.Metadata.W3cXsd2001;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.Http.Results;
 using System.Web.Mvc;
 using System.Xml.Linq;
 using Vaiona.Persistence.Api;
@@ -281,7 +282,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                             metadataComplete = string.Equals(representative.StateInfo.State, DatasetStateInfo.Valid.ToString(), StringComparison.OrdinalIgnoreCase);
                         }
 
-                        bool hasSpeciesMatches = smrmRepo.Query().Any(r => r.Dataset.Id == dsId);
+                        bool hasSpeciesMatches = smrmRepo.Query().Any(r => r.DatasetId == dsId);
 
                         // build versions info list
                         var orderedVersions = versions.OrderBy(v => v.Timestamp).ToList();
@@ -292,6 +293,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         {   
                             // If there are no species matches for this dataset at all, only include the latest version info
                             var v = orderedVersions.Last();
+                            bool hasHeaderMappings = ProgressHelper.HasHeaderMappings(dsId, v.Id);
                             versionsInfo = new List<SpeciesDatasetsVersionInfo>
                             {
                                 new SpeciesDatasetsVersionInfo
@@ -302,7 +304,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                     Timestamp = v.Timestamp,
                                     Status = v.Status.ToString(),
                                     VersionName = v.VersionName ?? string.Empty,
-                                    HasMatchingProgress = false
+                                    HasMatchingProgress = false,
+                                    HasHeaderMappings = hasHeaderMappings,
                                 }
                             };
                         }
@@ -317,9 +320,9 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                 var v = descVersions[i];
                                 bool isLatest = (i == 0);
 
-                                bool hasHeader = ProgressHelper.HasHeaderMappings(dsId, v.Id);
+                                bool hasHeaderMappings = ProgressHelper.HasHeaderMappings(dsId, v.Id);
 
-                                if (!hasHeader)
+                                if (!hasHeaderMappings)
                                 {
                                     if (isLatest)
                                     {
@@ -332,7 +335,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                             Timestamp = v.Timestamp,
                                             Status = v.Status.ToString(),
                                             VersionName = v.VersionName ?? string.Empty,
-                                            HasMatchingProgress = false
+                                            HasMatchingProgress = false,
+                                            HasHeaderMappings = hasHeaderMappings
                                         });
                                     }
                                     else
@@ -352,7 +356,8 @@ namespace BExIS.Modules.Smm.UI.Controllers
                                         Timestamp = v.Timestamp,
                                         Status = v.Status.ToString(),
                                         VersionName = v.VersionName ?? string.Empty,
-                                        HasMatchingProgress = true
+                                        HasMatchingProgress = true,
+                                        HasHeaderMappings = hasHeaderMappings,
                                     });
                                 }
                             }
@@ -439,46 +444,70 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
 
             var headerMappings = ProgressHelper.LoadHeaderMappings(datasetId, versionId);
-
-            // find variable id for scientific name field
-            long? targetVariableId = headerMappings.GetVariableIdForScientificName() ?? throw new InvalidOperationException("No variable mapped for scientific name found in header mappings");
+            var targetMappings = headerMappings.GetMappingsOfInterest();
+            long[] targetVariables = targetMappings.Select(mapping => mapping.VariableId).ToArray();
 
             // generate token for local api call
             string jwtToken = GenerateCustomJwtToken(out string tokenError) ?? throw new InvalidOperationException("Failed to generate local API token");
 
-            var result = await TailorDataset(datasetId, targetVariableId.Value, jwtToken);
-            var list_result = JsonConvert.DeserializeObject<List<ApiDataStatisticModel>>(result.Content);
-            ApiDataStatisticModel json_result = list_result.FirstOrDefault();
+            var result = await TailorDataset(datasetId, targetVariables, jwtToken);
 
             if (!result.IsSuccess)
             {
                 throw new InvalidOperationException("Failed to tailor dataset: " + result.Content);
             }
 
+            ApiMultiColumnStatisticModel json_result = JsonConvert.DeserializeObject<ApiMultiColumnStatisticModel>(result.Content);
+
             // check if rows present in API result
-            if (json_result.uniqueValues == null || json_result.uniqueValues.Rows.Count <= 0)
+            if (json_result == null || json_result.uniqueValues == null || json_result.uniqueValues.Rows.Count <= 0)
             {
                 throw new InvalidOperationException("DataStatisticApi returned no meaningful result");
             }
 
-            // check if expected column "var" is present in the API result
-            if (!json_result.uniqueValues.Columns.Contains("var"))
+            var mappedColumns = targetMappings
+                .Where(mapping => json_result.uniqueValues.Columns.Contains("var" + mapping.VariableId))
+                .ToDictionary(
+                    mapping => mapping.HeaderMapping,
+                    mapping => json_result.uniqueValues.Columns["var" + mapping.VariableId],
+                    StringComparer.OrdinalIgnoreCase);
+
+            DataColumn scientificNameColumn;
+            if (!mappedColumns.TryGetValue("scientificName", out scientificNameColumn))
             {
-                throw new InvalidOperationException("Column variable 'var' was missing on the Api result");
+                throw new InvalidOperationException("DataStatisticApi returned no column for the scientific name variable");
             }
+
+            DataColumn authorshipColumn;
+            mappedColumns.TryGetValue("authorship", out authorshipColumn);
+            DataColumn rankColumn;
+            mappedColumns.TryGetValue("rank", out rankColumn);
+            DataColumn kingdomColumn;
+            mappedColumns.TryGetValue("kingdom", out kingdomColumn);
+            DataColumn phylumColumn;
+            mappedColumns.TryGetValue("phylum", out phylumColumn);
+            DataColumn classColumn;
+            mappedColumns.TryGetValue("class", out classColumn);
+            DataColumn orderColumn;
+            mappedColumns.TryGetValue("order", out orderColumn);
+            DataColumn familyColumn;
+            mappedColumns.TryGetValue("family", out familyColumn);
+            DataColumn genusColumn;
+            mappedColumns.TryGetValue("genus", out genusColumn);
+
+            Func<DataRow, DataColumn, string> getValue = (row, column) =>
+                column == null || row[column] == DBNull.Value ? null : Convert.ToString(row[column]);
 
             using (var speciesMatchingResultManager = new SpeciesMatchingResultManager())
             using (var uow = speciesMatchingResultManager.GetBulkUnitOfWork())
-            using (var datasetManager = new DatasetManager())
             {
                 try
                 {
                     var repo = uow.GetRepository<SpeciesMatchingResult>();
-                    var dataset = datasetManager.DatasetRepo.Get(datasetId);
                     var placeHolderTimeStamp = DateTime.Now;
 
                     // load existing species matching results for this dataset (if any)
-                    var existingMatchesQuery = repo.Query().Where(r => r.Dataset.Id == datasetId);
+                    var existingMatchesQuery = repo.Query().Where(r => r.DatasetId == datasetId);
                     bool hasMatchesForThisVersion = existingMatchesQuery.Any(r => r.DatasetVersionId == versionId);
 
                     // If there are already matches for the same dataset version, do not allow re-tailoring the same version
@@ -499,8 +528,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                     // create one row in SpeciesMatchingResult per unique row from DataStatistic Api
                     foreach (DataRow row in json_result.uniqueValues.Rows)
                     {
-                        if (row["var"] == DBNull.Value) continue;
-                        string varValue = row["var"].ToString();
+                        string varValue = getValue(row, scientificNameColumn);
 
                         // skip names that were already processed for this dataset (from previous tailoring runs)
                         if (existingOriginalNames.Contains(varValue)) continue;
@@ -517,8 +545,16 @@ namespace BExIS.Modules.Smm.UI.Controllers
                             MatchSource = "",
                             MatchSourceVersion = "",
                             ConfirmedByUser = false,
-                            Dataset = dataset,
-                            DatasetVersionId = versionId
+                            DatasetId = datasetId,
+                            DatasetVersionId = versionId,
+                            OriginalAuthorship = getValue(row, authorshipColumn),
+                            OriginalRank = getValue(row, rankColumn),
+                            OriginalKingdom = getValue(row, kingdomColumn),
+                            OriginalPhylum = getValue(row, phylumColumn),
+                            OriginalClass = getValue(row, classColumn),
+                            OriginalOrder = getValue(row, orderColumn),
+                            OriginalFamily = getValue(row, familyColumn),
+                            OriginalGenus = getValue(row, genusColumn)
                         };
 
                         repo.Put(matchingResult);
@@ -627,7 +663,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
             using (var smrm = new SpeciesMatchingResultManager())
             {
                 var repo = smrm.GetBulkUnitOfWork().GetReadOnlyRepository<SpeciesMatchingResult>();
-                isTailored = repo.Query().Any(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId);
+                isTailored = repo.Query().Any(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId);
             }
 
             return Json(new
@@ -773,8 +809,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                 {
                     var repo = uow.GetRepository<SpeciesMatchingResult>();
 
-                    var targetRow = repo.Query().FirstOrDefault(r => r.Id == targetId && r.Dataset.Id == datasetId && r.DatasetVersionId == versionId) ?? throw new InvalidOperationException($"The selected ID: {targetId} does not exist");
-                    if (targetRow.ConfirmedByUser) throw new InvalidOperationException("The selected row already has a matching result");
+                    var targetRow = repo.Query().FirstOrDefault(r => r.Id == targetId && r.DatasetId == datasetId && r.DatasetVersionId == versionId && !r.ConfirmedByUser) ?? throw new InvalidOperationException($"The selected ID: {targetId} does not exist or is already confirmed");
 
                     targetRow.EditedName = acceptedRow.EditedName;
                     targetRow.MatchedName = acceptedRow.MatchedName;
@@ -803,10 +838,11 @@ namespace BExIS.Modules.Smm.UI.Controllers
                     uow.Commit();
 
                     return Json(new { success = true, id = datasetId });
-                } catch (Exception ex)
+                }
+                catch
                 {
                     uow.Ignore();
-                    return Json(new { success = false, id = datasetId });
+                    throw;
                 }
             }
         }
@@ -957,7 +993,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
 
                             // query only the subset matching dataset/version and the ids from file
                             dbResults = repo.Query()
-                                .Where(r => r.Dataset.Id == datasetId && r.DatasetVersionId == versionId && idsFromFile.Contains(r.Id))
+                                .Where(r => r.DatasetId == datasetId && r.DatasetVersionId == versionId && idsFromFile.Contains(r.Id))
                                 .ToList();
                         }
                     }
@@ -1052,15 +1088,26 @@ namespace BExIS.Modules.Smm.UI.Controllers
             }
         }
 
-        public async Task<(bool IsSuccess, string Content)> TailorDataset(long datasetId, long variableId, string jwtToken)
+        public async Task<(bool IsSuccess, string Content)> TailorDataset(long datasetId, long[] variableIds, string jwtToken)
         {
+            //string url = new Uri(
+            //    new Uri(Request.Url.GetLeftPart(UriPartial.Authority)),
+            //    Url.Content("~/api/DataStatistic/" + datasetId + "/" + variableId)).ToString();
+
+            // new url
             string url = new Uri(
                 new Uri(Request.Url.GetLeftPart(UriPartial.Authority)),
-                Url.Content("~/api/DataStatistic/" + datasetId + "/" + variableId)).ToString();
+                Url.Content("~/api/DataStatistic/" + datasetId + "/unique")).ToString();
 
-            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+            var requestBody = JsonConvert.SerializeObject(new
+            {
+                VariableIds = variableIds
+            });
+
+            using (var request = new HttpRequestMessage(HttpMethod.Post, url))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwtToken);
+                request.Content = new StringContent(requestBody, Encoding.UTF8, "application/json");
 
                 using (HttpResponseMessage response = await _httpClient.SendAsync(request))
                 {
@@ -1069,7 +1116,7 @@ namespace BExIS.Modules.Smm.UI.Controllers
                         string apiResponseContent = await response.Content.ReadAsStringAsync();
 
                         // since response codes are ambiguous, we need to check with this workaround
-                        if (apiResponseContent.StartsWith("["))
+                        if (apiResponseContent.TrimStart().StartsWith("{"))
                         {
                             // SUCCESS
                             return (true, apiResponseContent);

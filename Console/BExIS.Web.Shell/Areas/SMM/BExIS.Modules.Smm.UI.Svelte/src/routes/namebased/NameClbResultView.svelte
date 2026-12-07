@@ -1,7 +1,10 @@
 
 <script lang="ts">
 	import type { AcceptNameSpeciesMatchingResult, SpeciesMatchingRow } from "$lib/types/types";
+	import { acceptNameMatch } from "./services";
+    import { matchingSelection } from '../../lib/stores/selectionStore';
 	import type { ClbNameMatchingResult, ClbNameUsage } from "./types";
+	import { notificationStore, notificationType } from "@bexis2/bexis2-core-ui";
 
     export let results: ClbNameMatchingResult;
     export let selectedRow: SpeciesMatchingRow;
@@ -9,7 +12,9 @@
 
     $: if (results) {
         inputRow = selectedRow;
-    } 
+        console.log("INPUTROW:");
+        console.log(inputRow);
+    }
 
     /**
      * Map taxonomic ranks to soft, distinctive color schemes
@@ -45,7 +50,37 @@
     }
 
     async function acceptResult(i: number) {
-        
+        if (!results) return;
+
+        let acceptedResultRow: ClbNameUsage;
+        if (i == -1) {
+            acceptedResultRow = results.usage;
+        } else {
+            if (results.alternatives?.length) {
+                if (results.alternatives?.length < i + 1) {
+                    console.error(`Index: ${i} does not exist on results`);
+                    return;
+                }
+            } else {
+                console.error('CLB result alternatives do not exist');
+                return;
+            }
+
+            acceptedResultRow = results.alternatives[i];
+        }
+
+        let acceptedResult: AcceptNameSpeciesMatchingResult = buildAcceptedResult(acceptedResultRow);
+        const response = await acceptNameMatch($matchingSelection.datasetId, $matchingSelection.versionId, acceptedResult);
+
+        if (!response.success) {
+            console.error(response.error);
+        } else {
+            console.log(response);
+            notificationStore.showNotification({
+                notificationType: notificationType.success,
+                message: `Succesfully saved your accepted Result!`
+            });
+        }
     }
 
     function getTaxonRankFromClassification(resultRow: ClbNameUsage, targetRank: "kingdom"|"phylum"|"class"|"order"|"family"|"genus"): string {
@@ -56,7 +91,7 @@
     function buildAcceptedResult(resultRow: ClbNameUsage): AcceptNameSpeciesMatchingResult {
         // @ts-expect-error (do not set fields we can not assign)
         let acceptedRow: AcceptNameSpeciesMatchingResult = {
-            postgres_id: inputRow.postgres_id,
+            postgres_id: inputRow.id, // actual backend database id
             originalName: inputRow.originalName,
             editedName: inputRow.editedName,
             matchId: resultRow.id,
@@ -95,10 +130,11 @@
     <table class="w-full text-left border-collapse">
         <thead>
             <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <th class="py-3 px-4">Scientific Name & Authorship</th>
+                <th class="py-3 px-4">Name & Author</th>
                 <th class="py-3 px-4">Rank & Code</th>
                 <th class="py-3 px-4">Taxonomic Hierarchy</th>
                 <th class="py-3 px-4 text-right">Status</th>
+                <th class="py-3 px-4 text-right"></th>
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 text-sm">
@@ -173,18 +209,20 @@
                             {/if}
                         </td>
 
-                        <td>
+                        <!-- Column 5: Accept result button -->
+                        <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
                             <button 
-                                class="btn"
-                                on:click={() => acceptResult(0)}
+                                class="btn variant-outline-tertiary"
+                                title="Accept this result as a match for your original name."
+                                on:click={() => acceptResult(-1)}
                             >
-
-                            </button>    
+                                Accept
+                            </button>
                         </td>
                     </tr>
                     {/if}
                     {#if results.alternatives}
-                        {#each results.alternatives as alt}
+                        {#each results.alternatives as alt, i}
                             <tr class="hover:bg-slate-50/60 transition-colors">
                                 <!-- Column 1: Scientific Name & Authorship -->
                                 <td class="py-3.5 px-4 align-top">
@@ -254,9 +292,15 @@
                                     {/if}
                                 </td>
 
-                                
-                                <td>
-
+                                <!-- Column 5: Accept result button -->
+                                <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                                    <button 
+                                        class="btn variant-outline-tertiary"
+                                        title="Accept this result as a match for your original name."
+                                        on:click={() => acceptResult(i)}
+                                    >
+                                        Accept
+                                    </button>
                                 </td>
                             </tr>
                         {/each}

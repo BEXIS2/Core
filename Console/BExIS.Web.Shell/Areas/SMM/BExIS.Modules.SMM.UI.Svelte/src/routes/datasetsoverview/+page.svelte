@@ -44,6 +44,7 @@
                     versionType: versionItem.versionType,
                     versionName: versionItem.versionName,
                     hasMatchingProgress: versionItem.hasMatchingProgress,
+                    hasHeaderMappings: versionItem.hasHeaderMappings,
                     versionId: versionItem.versionId,
                     versionNr: versionItem.versionNr,
                 })
@@ -121,6 +122,8 @@
         },
 		optionsComponent: ResultTableOptions
 	};
+
+
 </script>
 
 <Page 
@@ -128,6 +131,7 @@
 	note=""
 	contentLayoutType={pageContentLayoutType.center}
 >
+
     <h2 class="h2">Datasets Overview</h2>
 
     <p>This page gives an overview of all your datasets and their respective matching progress. This matching process is bound to a specific dataset version (shown by the column <b>VersionNr</b>). Currently only tabular datasets with complete metadata are shown!</p>
