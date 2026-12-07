@@ -583,6 +583,13 @@
             <param name="variableId">Variable id</param>
             <returns></returns>
         </member>
+        <member name="M:BExIS.Modules.Dim.UI.Controllers.DataStatisticOutController.Unique(System.Int64,BExIS.Dim.Helpers.Models.PostApiDataStatisticModel)">
+            <summary>
+            Get unique value combinations across multiple variables
+            </summary>
+            <param name="id">Dataset Id</param>
+            <param name="data">Model containing the list of variable IDs</param>
+        </member>
         <member name="T:BExIS.Modules.Dim.UI.Controllers.LinkElementTypeController">
             <summary>
             This class is designed as a Web API to allow various client tools request metadata of a datasets and get the result in XML.
@@ -996,6 +1003,26 @@
         <member name="T:BExIS.Modules.Dim.UI.Models.Api.ApiDataStatisticModel">
             <summary>
             Return model of Data Statistic API
+            </summary>
+        </member>
+        <member name="T:BExIS.Modules.Dim.UI.Models.Api.PostApiDataStatisticModel">
+            <summary>
+            Input model for multi-column unique values API
+            </summary>
+        </member>
+        <member name="P:BExIS.Modules.Dim.UI.Models.Api.PostApiDataStatisticModel.VariableIds">
+            <summary>
+            List of variable IDs to get unique value combinations for
+            </summary>
+        </member>
+        <member name="T:BExIS.Modules.Dim.UI.Models.Api.ApiVariableInfoModel">
+            <summary>
+            Variable information for multi-column statistics
+            </summary>
+        </member>
+        <member name="T:BExIS.Modules.Dim.UI.Models.Api.ApiMultiColumnStatisticModel">
+            <summary>
+            Return model of multi-column Data Statistic API
             </summary>
         </member>
         <member name="T:BExIS.Modules.Dim.UI.Models.Api.PostApiMetadataStatisticModel">
