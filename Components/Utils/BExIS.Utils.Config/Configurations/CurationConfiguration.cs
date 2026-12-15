@@ -22,9 +22,32 @@ namespace BExIS.Utils.Config.Configurations
         }
     }
 
+    public class CurationTemplate
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; }
+
+        [JsonProperty("content")]
+        public string Content { get; set; }
+
+        public CurationTemplate() { }
+
+        public CurationTemplate(string name, string content)
+        {
+            this.Name = name;
+            this.Content = content;
+        }
+    }
+
     public class CurationConfiguration
     {
         [JsonProperty("curationLabels")]
         public List<CurationLabel> CurationLabels { get; set; }
+
+        [JsonProperty("greetingTemplates")]
+        public List<CurationTemplate> GreetingTemplates { get; set; }
+
+        [JsonProperty("taskListTemplates")]
+        public List<CurationTemplate> TaskListTemplates { get; set; }
     }
 }

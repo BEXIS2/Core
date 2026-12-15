@@ -98,10 +98,22 @@
             "name": "custom-label-1",
             "color": "#ff0000"
           }
+        ],
+        "greetingTemplates": [
+          {
+            "name": "Default Greeting",
+            "content": "Hello,\n\nthank you for submitting your dataset. I have reviewed it and noted some points below that need attention before publication.\n\nBest regards"
+          }
+        ],
+        "taskListTemplates": [
+          {
+            "name": "Standard Curation Tasks",
+            "content": "- [ ] Check metadata completeness\n- [ ] Verify data structure matches metadata\n- [ ] Check for missing values\n- [ ] Review file formats\n- [ ] Confirm licensing information"
+          }
         ]
       },
       "type": "JSON",
-      "description": "Customize the labels that can be used in the curation. \nExample: \"curationLabels\": [ { \"name\": \"custom-label-1\", \"color\": \"#ff0000\" }, ... ]"
+      "description": "Customize the labels, greeting templates, and task list templates for the curation tool. \nExample: \"curationLabels\": [ { \"name\": \"custom-label-1\", \"color\": \"#ff0000\" } ], \"greetingTemplates\": [ { \"name\": \"Default Greeting\", \"content\": \"Hello, ...\" } ], \"taskListTemplates\": [ { \"name\": \"Standard Tasks\", \"content\": \"- [ ] Check metadata\" } ]"
     },
     {
       "description": "Select entity types to exclude from the dashboard.",

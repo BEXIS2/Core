@@ -166,24 +166,20 @@ namespace BExIS.Modules.Dcm.UI.Controllers
             return CurationUserType.User;
         }
 
-        private static IEnumerable<CurationTemplateModel> GetGreetingTemplates()
+        private static List<CurationTemplateModel> GetGreetingTemplates()
         {
-            // this should be replaced by a configuration or derived from other source in the future
-            var templateList = new List<CurationTemplateModel>() {
-                new CurationTemplateModel("Example Greeting Name 1", "Example greeting content 1"),
-                new CurationTemplateModel("Example Greeting Name 2", "Example greeting content 2")
-            };
-            return templateList;
+            var config = ModuleManager.GetModuleSettings("DDM").GetValueByKey<CurationConfiguration>("curation");
+            if (config?.GreetingTemplates == null || !config.GreetingTemplates.Any())
+                return new List<CurationTemplateModel>();
+            return config.GreetingTemplates.Select(t => new CurationTemplateModel(t.Name, t.Content)).ToList();
         }
 
-        private static IEnumerable<CurationTemplateModel> GetTaskListTemplates()
+        private static List<CurationTemplateModel> GetTaskListTemplates()
         {
-            // this should be replaced by a configuration or derived from other source in the future
-            var templateList = new List<CurationTemplateModel>() {
-                new CurationTemplateModel("Example TaskList Name 1", "Example tasklist content 1"),
-                new CurationTemplateModel("Example TaskList Name 2", "Example tasklist content 2")
-            };
-            return templateList;
+            var config = ModuleManager.GetModuleSettings("DDM").GetValueByKey<CurationConfiguration>("curation");
+            if (config?.TaskListTemplates == null || !config.TaskListTemplates.Any())
+                return new List<CurationTemplateModel>();
+            return config.TaskListTemplates.Select(t => new CurationTemplateModel(t.Name, t.Content)).ToList();
         }
 
         private static List<CurationEntryType> GetCurationEntryTypes()
