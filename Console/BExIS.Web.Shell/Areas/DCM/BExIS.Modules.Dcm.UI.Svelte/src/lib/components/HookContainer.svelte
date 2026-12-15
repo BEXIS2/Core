@@ -10,6 +10,7 @@
 	import { faLock } from '@fortawesome/free-solid-svg-icons';
 
 	import TimeDuration from '$lib/components/utils/TimeDuration.svelte';
+	import { cutMessage } from '$lib/components/utils/messageUtils';
 
 	export let name;
 	export let displayName;
@@ -120,12 +121,16 @@
 		<div class="grow space-y-2">
 			{#if error}
 				{#each error as item}
-					<Alert cssClass="variant-filled-error" message={item} />
+					<Alert cssClass="variant-filled-error">
+						<span class="block whitespace-pre-wrap break-words">{cutMessage(item)}</span>
+					</Alert>
 				{/each}
 			{/if}
 			{#if warnings}
 				{#each warnings as item}
-					<Alert cssClass="variant-filled-warning" message={item} />
+					<Alert cssClass="variant-filled-warning">
+						<span class="block whitespace-pre-wrap break-words">{cutMessage(item)}</span>
+					</Alert>
 				{/each}
 			{/if}
 			{#if success}
